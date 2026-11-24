@@ -55,7 +55,7 @@ const SECTION_CARDS: ReadonlyArray<{ id: HomeSection; titleKey: TextMessageKey; 
   { id: 'settings', titleKey: 'nav.settings', icon: SETTINGS_ICON },
 ];
 
-function localized(date: Date, options: Intl.DateTimeFormatOptions): string {
+export function localized(date: Date, options: Intl.DateTimeFormatOptions): string {
   try {
     return date.toLocaleDateString(getLocale(), options);
   } catch {
@@ -219,7 +219,12 @@ export class Home {
   private userExpiryDate(): string {
     if (this.userExpiry === undefined) return '—';
     if (this.userExpiry === null) return t('home.noExpiry');
-    return shortDate(new Date(this.userExpiry * 1000));
+    const date = shortDate(new Date(this.userExpiry * 1000));
+    return this.userExpired() ? `${date} · ${t('home.expired')}` : date;
+  }
+
+  private userExpired(): boolean {
+    return typeof this.userExpiry === 'number' && this.userExpiry * 1000 < Date.now();
   }
 
   private render(): void {
@@ -325,7 +330,7 @@ export class Home {
             <span class="home-footer-value" id="home-activation">${this.activationDate()}</span>
             <span class="home-footer-dot"></span>
             <span class="home-footer-label">${t('home.userExpiry')}</span>
-            <span class="home-footer-value home-footer-value--accent" id="home-user-expiry">${this.userExpiryDate()}</span>
+            <span class="home-footer-value ${this.userExpired() ? 'home-footer-value--expired' : 'home-footer-value--accent'}" id="home-user-expiry">${this.userExpiryDate()}</span>
           </div>
           <span class="home-footer-version">${CONFIG.APP_NAME} - V ${CONFIG.VERSION}</span>
         </footer>

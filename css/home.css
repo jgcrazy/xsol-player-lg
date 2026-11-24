@@ -574,6 +574,10 @@
   color: #e8b65f;
 }
 
+.home-footer-value--expired {
+  color: #e5675c;
+}
+
 .home-footer-dot {
   width: 3px;
   height: 3px;

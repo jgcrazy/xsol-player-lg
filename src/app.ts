@@ -30,9 +30,9 @@ import { PinPrompt } from './components/pin-prompt';
 import { ParentalService } from './services/parental';
 import { isAdultName } from './utils/adult-content';
 import { Access } from './components/access';
-import { Home, type HomeChannel, type HomeData, type HomeSection } from './components/home';
+import { Home, localized, type HomeChannel, type HomeData, type HomeSection } from './components/home';
 import { RecentlyWatchedService } from './services/recently-watched';
-import { createXtreamClient } from './services/xtream-client';
+import { createXtreamClient, isAccountExpired } from './services/xtream-client';
 import {
   ActivationService, settleSingleAccess,
 } from './services/xsol/activation-service';
@@ -170,7 +170,8 @@ class App {
       // A reconnect swaps in a fresh, unstyled <video>; put it back in the card.
       if (this.homePreviewActive) this.homePresentation?.refresh();
     },
-    () => this.livePreview?.canResumePlayback() ?? true);
+    () => this.livePreview?.canResumePlayback() ?? true,
+    () => this.accountExpiredMessage());
     this.epgGrid = new EpgGrid(
       this.views.epg,
       (idx, catchup, scope) => this.playChannel(idx, catchup, scope),
@@ -262,10 +263,10 @@ class App {
 
     this.access = new Access(this.views.access, {
       // Stay on Access through the reload: the user is watching it for the result.
-      onPlaylistChanged: () => {
-        // ...unless this is the first list arriving on a fresh install: setup is
-        // done, so the app opens on its start screen like any later launch.
-        this.returnToAccess = PlaylistService.channels.length > 0;
+      onPlaylistChanged: (signedIn) => {
+        // ...unless setup is done: the first list on a fresh install, or the one
+        // just signed in with on the TV, opens the start screen like a launch.
+        this.returnToAccess = !signedIn && PlaylistService.channels.length > 0;
         void this.onSettingsSaved('reload');
       },
       // A locked device has nowhere to go back to: Back offers to exit instead.
@@ -853,7 +854,7 @@ class App {
       log.error('loadData failed:', err);
       this.showView('settings');
       this.settings.render();
-      showToast(t('app.loadFailed'));
+      showToast(await this.accountExpiredMessage(true) ?? t('app.loadFailed'));
     } finally {
       // A failed load lands on Settings; a later load must not jump back to Access.
       this.returnToAccess = false;
@@ -1486,6 +1487,30 @@ class App {
       password: account.xtream.password,
     }, account.id).getAccountInfo();
     return info ? info.expiresAt : undefined;
+  }
+
+  private accountCheck: { at: number; message: Promise<string | null> } | null = null;
+
+  // Why the IPTV account refuses everything, when that reason is expiry.
+  private accountExpiredMessage(force = false): Promise<string | null> {
+    const now = Date.now();
+    if (!force && this.accountCheck && now - this.accountCheck.at < CONFIG.XTREAM.ACCOUNT_CHECK_TTL_MS) {
+      return this.accountCheck.message;
+    }
+    const account = this.activeXtreamAccount();
+    const message = !account || !account.xtream ? Promise.resolve(null) : createXtreamClient({
+      baseUrl: account.url,
+      username: account.xtream.username,
+      password: account.xtream.password,
+    }, account.id).getAccountInfo().then((info) => {
+      if (!info || !isAccountExpired(info)) return null;
+      return info.expiresAt === null
+        ? t('account.expiredNoDate')
+        : t('account.expired', { date: localized(new Date(info.expiresAt * 1000),
+          { day: '2-digit', month: '2-digit', year: 'numeric' }) });
+    }).catch((): null => null);
+    this.accountCheck = { at: now, message };
+    return message;
   }
 
   private playChannel(index: number, catchup?: CatchupInfo, scope: ChannelScope | null = null): void {

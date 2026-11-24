@@ -44,6 +44,14 @@ export interface XtreamAccountInfo {
   allowedOutputFormats: string[];
 }
 
+// Portals mark a lapsed subscription with status "Expired", a past exp_date,
+// or both; either one means the streams will be refused.
+export function isAccountExpired(info: XtreamAccountInfo | null, nowMs = Date.now()): boolean {
+  if (!info) return false;
+  if (info.status.toLowerCase() === 'expired') return true;
+  return info.expiresAt !== null && info.expiresAt * 1000 < nowMs;
+}
+
 export interface XtreamLiveStream {
   streamId: string;
   name: string;

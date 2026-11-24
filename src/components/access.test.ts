@@ -291,7 +291,8 @@ describe('Access', () => {
 
       expect(Array.from(root.querySelectorAll('.access-row.is-in-use .access-row-name')).map(n => n.textContent))
         .toEqual(['N3']);
-      expect(onPlaylistChanged).toHaveBeenCalled();
+      // Signed in here: setup is done, so the app leaves Access for its start screen.
+      expect(onPlaylistChanged).toHaveBeenLastCalledWith(true);
     });
 
     it('does nothing but say so when the one in use is selected again', async () => {

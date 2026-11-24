@@ -95,6 +95,8 @@ export const CONFIG = {
     // How long Movies/Series keep their loaded browse data in memory between visits.
     CATALOG_MEMORY_MS: 30 * 60 * 1000,
     ACCOUNT_MAX_BYTES: 1024 * 1024,      // account/server metadata response budget
+    // A failing channel re-checks the account at most this often (expired-account notice).
+    ACCOUNT_CHECK_TTL_MS: 60 * 1000,
     CATEGORY_MAX_BYTES: 2 * 1024 * 1024, // category-list response budget
     CATALOG_MAX_BYTES: 32 * 1024 * 1024, // full or per-category stream-list budget
     DETAIL_MAX_BYTES: 8 * 1024 * 1024,   // VOD/series detail and episode response budget

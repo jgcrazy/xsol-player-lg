@@ -230,6 +230,15 @@ describe('Home', () => {
     expect(text('#home-user-expiry')).toBe(expiryText);
   });
 
+  it('flags a lapsed IPTV account as expired', async () => {
+    userExpiry = Date.now() / 1000 - 86400;
+    home.open();
+    await settle();
+
+    expect(text('#home-user-expiry')).toMatch(/· Expired$/);
+    expect(root.querySelector('#home-user-expiry')?.classList.contains('home-footer-value--expired')).toBe(true);
+  });
+
   it('keeps the focus where it was across the clock tick', async () => {
     home.open();
     await settle();

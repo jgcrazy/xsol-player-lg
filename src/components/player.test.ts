@@ -663,6 +663,30 @@ describe('Player live playback', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it('stays on the channel with the expiry notice when the IPTV account has lapsed', async () => {
+    player = new Player(container, vi.fn(), undefined, () => true, vi.fn(), undefined, undefined,
+      async () => 'Subscription expired');
+    playlistMock.channels = [{}, {}];
+    HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
+    HTMLMediaElement.prototype.pause = vi.fn();
+    HTMLMediaElement.prototype.load = vi.fn();
+    video = document.createElement('video');
+    container.appendChild(video);
+    player.init(video);
+    player.play(0);
+    playlistMock.getByIndex.mockClear();
+
+    // Same failure sequence as below: reconnects run out, then it would advance.
+    for (let round = 0; round < 4; round++) {
+      container.querySelector('video')!.dispatchEvent(new Event('error'));
+      vi.advanceTimersByTime(2000);
+    }
+    await flush();
+
+    expect(playlistMock.getByIndex).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Subscription expired');
+  });
+
   it('coalesces errors and reconnects the same channel before advancing', async () => {
     playlistMock.channels = [{}, {}];
     HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
@@ -699,6 +723,7 @@ describe('Player live playback', () => {
 
     third.dispatchEvent(new Event('error'));
     vi.advanceTimersByTime(2000);
+    await flush(); // the advance waits on the account check
 
     expect(playlistMock.getByIndex).toHaveBeenCalledTimes(1);
     expect(playlistMock.getByIndex).toHaveBeenCalledWith(1);

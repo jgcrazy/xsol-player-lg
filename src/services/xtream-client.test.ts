@@ -8,7 +8,7 @@ vi.mock('../utils/fetch-helper', async (importOriginal) => ({
 
 import { FetchTextError } from '../utils/fetch-helper';
 import { CONFIG } from '../config';
-import { createXtreamClient } from './xtream-client';
+import { createXtreamClient, isAccountExpired, type XtreamAccountInfo } from './xtream-client';
 
 const creds = { baseUrl: 'http://host:8080', username: 'u1', password: 'p1' };
 
@@ -600,5 +600,24 @@ describe('XtreamClient Series', () => {
     expect(info!.episodesBySeason[1][0].subtitles).toEqual([
       { id: '1', name: 'Track 1', lang: 'l1', url: 'http://host/e.srt' },
     ]);
+  });
+});
+
+describe('isAccountExpired', () => {
+  const info = (status: string, expiresAt: number | null): XtreamAccountInfo => ({
+    auth: true, status, expiresAt, maxConnections: 1, activeConnections: 0, allowedOutputFormats: [],
+  });
+  const now = 1_800_000_000_000;
+
+  it('is expired on a past exp_date or an Expired status', () => {
+    expect(isAccountExpired(info('Active', now / 1000 - 60), now)).toBe(true);
+    expect(isAccountExpired(info('Expired', null), now)).toBe(true);
+    expect(isAccountExpired(info('expired', now / 1000 + 60), now)).toBe(true);
+  });
+
+  it('is not expired while active, unlimited, or unknown', () => {
+    expect(isAccountExpired(info('Active', now / 1000 + 60), now)).toBe(false);
+    expect(isAccountExpired(info('Active', null), now)).toBe(false);
+    expect(isAccountExpired(null, now)).toBe(false);
   });
 });

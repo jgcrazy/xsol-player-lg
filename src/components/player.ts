@@ -111,6 +111,8 @@ export class Player {
     onChannelHealthChanged: () => void = () => {},
     private onPlaybackStateChanged: () => void = () => {},
     private canResumePlayback: () => boolean = () => true,
+    // Resolves to a notice when the IPTV account has lapsed, null otherwise.
+    private accountExpiredMessage: () => Promise<string | null> = async () => null,
   ) {
     this.container = container;
     this.onBack = onBack;
@@ -175,7 +177,7 @@ export class Player {
           this.recoveryState(recovery));
         this.markLiveUnavailable(recovery.cause === 'stall' ? 'stall_exhausted' : 'playback_error');
         this.osd.updateMessage(t('player.streamError'));
-        this.channelUp();
+        this.advanceAfterFailure();
       },
       pollMs: CONFIG.PLAYER.STALL_POLL_MS,
       freezeTicks: CONFIG.PLAYER.STALL_FREEZE_TICKS,
@@ -991,8 +993,24 @@ export class Player {
     this.osd.updateMessage(t('player.streamError'));
     this.errorAdvanceTimer = setTimeout(() => {
       this.errorAdvanceTimer = null;
-      this.channelUp();
+      this.advanceAfterFailure();
     }, 2000);
+  }
+
+  // A lapsed account fails every channel alike: say so instead of cycling through them.
+  private advanceAfterFailure(): void {
+    const generation = this.playbackGeneration;
+    void this.accountExpiredMessage()
+      .catch((): null => null)
+      .then((message) => {
+        if (generation !== this.playbackGeneration) return;
+        if (message === null) {
+          this.channelUp();
+          return;
+        }
+        log.warn('IPTV account expired; not advancing', 'event=xtream.account.expired');
+        this.osd.updateMessage(message);
+      });
   }
 
   private markLiveUnavailable(reason: string): void {

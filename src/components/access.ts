@@ -16,8 +16,9 @@ import { getLocale, t, type TextMessageKey } from '../i18n';
 import { BACK_ICON, RESYNC_ICON } from './icons';
 
 interface AccessHandlers {
-  /** The panel delivered (or withdrew) a playlist: channel data must be reloaded. */
-  onPlaylistChanged: () => void;
+  /** The panel delivered (or withdrew) a playlist: channel data must be reloaded.
+   *  `signedIn` is set when it is the list the user just signed in with here. */
+  onPlaylistChanged: (signedIn?: boolean) => void;
   onBack: () => void;
   /** Up from the top row: hand focus to the tab bar. Returns false when there is none. */
   onRevealTabBar: () => boolean;
@@ -314,17 +315,19 @@ export class Access {
       this.refreshing = false;
     }
     if (!this.opened) return;
+    let signedIn = false;
     if (changed && this.adoptAfter) {
       const before = this.adoptAfter;
       const arrived = StorageService.getPlaylists().filter(item => before.indexOf(item.id) === -1)[0];
       if (arrived) {
         this.adoptAfter = null;
         useOnlyPlaylist(arrived.id);
+        signedIn = true;
       }
     }
     this.render();
     if (changed) {
-      this.handlers.onPlaylistChanged();
+      this.handlers.onPlaylistChanged(signedIn);
       return;
     }
     this.timer = setTimeout(() => { void this.poll(false); }, CONFIG.XSOL.ACTIVATION_POLL_INTERVAL_MS);
