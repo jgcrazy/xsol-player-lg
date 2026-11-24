@@ -4,6 +4,7 @@ import type { PlaylistEntry } from '../types';
 import { TabBar, SEARCH_INPUT_MAX_WIDTH } from './tab-bar';
 
 let onSwitch: ReturnType<typeof vi.fn>;
+let onBack: ReturnType<typeof vi.fn>;
 let onEnter: ReturnType<typeof vi.fn>;
 let onSearchQuery: ReturnType<typeof vi.fn>;
 let onSearchLeave: ReturnType<typeof vi.fn>;
@@ -14,11 +15,12 @@ beforeEach(() => {
   document.body.innerHTML = '';
   document.body.className = '';
   onSwitch = vi.fn();
+  onBack = vi.fn();
   onEnter = vi.fn();
   onSearchQuery = vi.fn();
   onSearchLeave = vi.fn();
   onSearchClose = vi.fn();
-  bar = new TabBar({ onSwitch, onEnter, onSearchQuery, onSearchLeave, onSearchClose });
+  bar = new TabBar({ onSwitch, onEnter, onBack, onSearchQuery, onSearchLeave, onSearchClose });
   bar.setSections(true); // Xtream by default
   bar.setShown(true);
 });
@@ -156,10 +158,13 @@ describe('TabBar', () => {
     expect(focusedLabel()).toBe('TV');
   });
 
-  it('back drops focus into the content (enters the active section)', () => {
+  it('back drops focus and asks the host to leave for the start screen', () => {
     bar.focus();
+    bar.handleAction('right');
     bar.handleAction('back');
-    expect(onEnter).toHaveBeenCalledWith('live');
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(onEnter).not.toHaveBeenCalled();
+    expect(onSwitch).not.toHaveBeenCalled();
     expect(bar.focused).toBe(false);
   });
 

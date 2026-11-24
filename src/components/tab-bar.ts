@@ -58,6 +58,8 @@ export function sectionForView(view: string): Section | null {
 interface TabBarHandlers {
   onSwitch: (section: Section) => void;
   onEnter: (section: Section) => void;
+  // Back with focus on the bar: leave the section for the start screen.
+  onBack: () => void;
   // The search query changed (typed / cleared); the host shows the results view
   // over the current one only while the query is non-empty.
   onSearchQuery: (query: string) => void;
@@ -92,8 +94,8 @@ function shortDate(now: Date): string {
 
 // Persistent, docked top section bar (hidden on the full-screen player).
 // Content owns focus by default; D-pad Up moves focus onto the active item,
-// Left/Right only move the ring, OK enters the ringed section, Down/Back return
-// to the current one. The Search item expands an inline input on OK.
+// Left/Right only move the ring, OK enters the ringed section, Down returns to
+// the current one and Back leaves for the start screen. Search expands on OK.
 export class TabBar {
   private el: HTMLElement | null = null;
   private handlers: TabBarHandlers;
@@ -254,11 +256,15 @@ export class TabBar {
         }
         break;
       case 'down':
-      case 'back':
         // Only OK confirms a section; leaving the bar otherwise stays where you were.
         this.focusIndex = this.activeIndex();
         this.dropFocus();
         this.handlers.onEnter(this.active);
+        break;
+      case 'back':
+        this.focusIndex = this.activeIndex();
+        this.dropFocus();
+        this.handlers.onBack();
         break;
       case 'up':
         break; // topmost — stay on the bar

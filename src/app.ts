@@ -406,6 +406,7 @@ class App {
       // until it is actually entered and the PIN is given.
       onSwitch: (section) => { if (!this.isGuarded(section)) this.switchSection(section); },
       onEnter: (section) => this.enterSection(section),
+      onBack: () => this.backFromTabBar(),
       onSearchQuery: (query) => this.handleSearchQuery(query),
       onSearchLeave: () => this.search.focusFirstResult(),
       onSearchClose: () => this.handleSearchClose(),
@@ -1438,6 +1439,17 @@ class App {
     }
   }
 
+  // Back from the bar walks to the start screen; from the start screen it exits.
+  private backFromTabBar(): void {
+    const view = this.viewStack[this.viewStack.length - 1];
+    const startsAtHome = StorageService.getStartView() === 'home' && StorageService.getPlaylists().length > 0;
+    if (view === (startsAtHome ? 'home' : 'channels')) {
+      this.confirmExit();
+      return;
+    }
+    this.leaveToStart();
+  }
+
   private confirmExit(): void {
     const now = Date.now();
     if (now - this.backPressTime < 3000) {
@@ -1728,6 +1740,11 @@ class App {
       if (currentView === 'channels') {
         if (this.livePreview.handleBack()) return;
         if (this.channelList.handleBack()) return;
+        // From the categories, Back climbs to the bar; Back there leaves (backFromTabBar).
+        if (this.tabBar.shown) {
+          this.tabBar.focus();
+          return;
+        }
         // With a home screen, Back from the list returns to it; exiting is Back from home.
         if (StorageService.getStartView() === 'home') this.showHome();
         else this.confirmExit();
