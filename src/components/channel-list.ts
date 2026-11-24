@@ -474,7 +474,9 @@ export class ChannelList {
 
   /** Back inside the channel list: close what is open, else let the view handle it. */
   handleBack(): boolean {
-    return this.editor.handleBack();
+    if (this.editor.handleBack()) return true;
+    // Back steps out of the channel column to its category before leaving the screen.
+    return this.nav.focused?.closest('.channel-main') ? this.focusActiveGroup() : false;
   }
 
   handleAction(action: Action, event?: NumberEvent): boolean {

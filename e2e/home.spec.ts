@@ -93,6 +93,11 @@ test('a section card opens its section, and Back from it returns home', async ({
   await page.locator(`${CARD}[data-section="live"]`).click();
   await expect(page.locator('#view-channels')).toBeVisible();
   await expect(page.locator('.tab-bar-item.active')).toHaveAttribute('data-section', 'live');
+  // From the channel column, Back first steps to the categories, then leaves.
+  await expect(page.locator('.channel-main .focused')).toHaveCount(1);
+  await back(page);
+  await expect(page.locator('#view-channels')).toBeVisible();
+  await expect(page.locator('.group-list [data-group].focused')).toHaveCount(1);
   await back(page);
   await expect(page.locator('#view-home')).toBeVisible();
 
@@ -129,6 +134,9 @@ test('Up from the top of the home screen reaches the bar, and TV opens the list'
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('.tab-bar-item.focused')).toHaveAttribute('data-section', 'home');
   await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.tab-bar-item.focused')).toHaveAttribute('data-section', 'live');
+  await expect(page.locator('#view-home')).toBeVisible();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#view-channels')).toBeVisible();
 });
 
@@ -141,6 +149,7 @@ test('a featured channel plays, and the home screen then offers to resume it', a
   await page.mouse.move(960, 300);
   await back(page);
   await expect(page.locator('#view-channels')).toBeVisible();
+  await back(page);
   await back(page);
   await expect(page.locator('#view-home')).toBeVisible();
 
@@ -310,6 +319,7 @@ test.describe('live preview in the last-watched card', () => {
     await page.mouse.move(960, 300);
     await back(page);
     await expect(page.locator('#view-channels')).toBeVisible();
+    await back(page);
     await back(page);
     await expect(page.locator('#view-home')).toBeVisible();
 

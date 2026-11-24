@@ -68,26 +68,27 @@ describe('TabBar', () => {
     expect(onEnter).not.toHaveBeenCalled();
   });
 
-  it('right/left switch the active section live and call onSwitch, staying focused', () => {
+  it('right/left only move the focus ring; nothing switches until OK', () => {
     bar.focus();
     bar.handleAction('right');
     expect(focusedLabel()).toBe('Movies');
-    expect(bar.focused).toBe(true);
-    expect(onSwitch).toHaveBeenLastCalledWith('movies');
     bar.handleAction('right');
-    expect(onSwitch).toHaveBeenLastCalledWith('series');
-    bar.handleAction('left');
-    expect(onSwitch).toHaveBeenLastCalledWith('movies');
+    expect(focusedLabel()).toBe('Series');
     bar.handleAction('left');
     bar.handleAction('left');
-    expect(onSwitch).toHaveBeenLastCalledWith('home');
+    bar.handleAction('left');
+    expect(focusedLabel()).toBe('Home');
     expect(bar.focused).toBe(true);
+    expect(onSwitch).not.toHaveBeenCalled();
+    expect(onEnter).not.toHaveBeenCalled();
   });
 
   it('right from TV on an M3U account goes straight to Settings (no Movies/Series)', () => {
     bar.setSections(false);
     bar.focus();
     bar.handleAction('right');
+    expect(focusedLabel()).toBe('Settings');
+    bar.handleAction('select');
     expect(onSwitch).toHaveBeenLastCalledWith('settings');
   });
 
@@ -128,13 +129,31 @@ describe('TabBar', () => {
     }
   });
 
-  it('down/select enters the active section and drops focus', () => {
+  it('OK switches to the focused section, enters it and drops focus', () => {
     bar.focus();
-    bar.handleAction('right');   // → movies (live switch)
+    bar.handleAction('right');
     bar.handleAction('select');
+    expect(onSwitch).toHaveBeenCalledWith('movies');
     expect(onEnter).toHaveBeenCalledWith('movies');
     expect(bar.focused).toBe(false);
     expect(focusedLabel()).toBe(null);
+  });
+
+  it('OK on the current section enters it without switching', () => {
+    bar.focus();
+    bar.handleAction('select');
+    expect(onSwitch).not.toHaveBeenCalled();
+    expect(onEnter).toHaveBeenCalledWith('live');
+  });
+
+  it('down after moving the ring returns to the current section', () => {
+    bar.focus();
+    bar.handleAction('right');
+    bar.handleAction('down');
+    expect(onSwitch).not.toHaveBeenCalled();
+    expect(onEnter).toHaveBeenCalledWith('live');
+    bar.focus();
+    expect(focusedLabel()).toBe('TV');
   });
 
   it('back drops focus into the content (enters the active section)', () => {

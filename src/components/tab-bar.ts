@@ -92,8 +92,8 @@ function shortDate(now: Date): string {
 
 // Persistent, docked top section bar (hidden on the full-screen player).
 // Content owns focus by default; D-pad Up moves focus onto the active item,
-// Left/Right switch section live, Down/Select/Back drop focus back into the
-// content. The Search item expands an inline input instead of switching.
+// Left/Right only move the ring, OK enters the ringed section, Down/Back return
+// to the current one. The Search item expands an inline input on OK.
 export class TabBar {
   private el: HTMLElement | null = null;
   private handlers: TabBarHandlers;
@@ -238,22 +238,25 @@ export class TabBar {
     switch (action) {
       case 'left':
         this.focusIndex = (this.focusIndex - 1 + this.sections.length) % this.sections.length;
-        this.commitSwitch();
+        this.render();
         break;
       case 'right':
         this.focusIndex = (this.focusIndex + 1) % this.sections.length;
-        this.commitSwitch();
+        this.render();
         break;
       case 'select':
-      case 'down':
         if (this.sections[this.focusIndex].id === 'search') {
           this.expandSearch();
         } else {
+          if (this.focusIndex !== this.activeIndex()) this.commitSwitch();
           this.dropFocus();
           this.handlers.onEnter(this.active);
         }
         break;
+      case 'down':
       case 'back':
+        // Only OK confirms a section; leaving the bar otherwise stays where you were.
+        this.focusIndex = this.activeIndex();
         this.dropFocus();
         this.handlers.onEnter(this.active);
         break;

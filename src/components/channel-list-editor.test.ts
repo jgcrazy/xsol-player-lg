@@ -393,6 +393,8 @@ describe('ChannelList edit mode', () => {
 
   it('back leaves edit mode and is not consumed outside it', () => {
     list.render();
+    // Outside edit mode Back only steps from the channels to the categories.
+    expect(list.handleBack()).toBe(true);
     expect(list.handleBack()).toBe(false);
     enterEdit();
     expect(list.handleBack()).toBe(true);
