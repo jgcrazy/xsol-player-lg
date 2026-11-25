@@ -212,6 +212,31 @@ export class TabBar {
   }
 
   init(): void {
+    // The pointer moves the ring like the D-pad does. Tracked per item, so
+    // jitter inside the item just clicked doesn't pull focus back from the view.
+    // mousemove, not mouseover: the engine fires mouseover on its own when the
+    // layout shifts under a resting pointer, and the bar would steal the keys.
+    let hovered: Element | null = null;
+    document.addEventListener('mousemove', (e: MouseEvent) => {
+      if (!this._shown || this.searchExpanded) return;
+      const item = (e.target as HTMLElement).closest<HTMLElement>('.tab-bar-item');
+      if (item === hovered) return;
+      hovered = item;
+      const index = this.sections.findIndex((s) => s.id === item?.dataset.section);
+      if (index < 0) {
+        this.blur();
+        return;
+      }
+      this._focused = true;
+      this.focusIndex = index;
+      this.render();
+    });
+    // The pointer picked something in the view: a ring left on the bar would
+    // keep swallowing the keys.
+    document.addEventListener('nav:hover', () => {
+      if (!this.searchExpanded) this.blur();
+    });
+
     // Enter a tab (or expand search) by hit-testing the item under the pointer.
     document.addEventListener('click', (e: MouseEvent) => {
       if (!this._shown) return;

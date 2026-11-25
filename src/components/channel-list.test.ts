@@ -867,6 +867,16 @@ describe('ChannelList interaction', () => {
     expect(container.textContent).not.toContain('Alpha');
   });
 
+  it('selecting a group lands on its first channel, at the top of the list', () => {
+    const main = container.querySelector<HTMLElement>('.channel-main')!;
+    main.scrollTop = 500;
+    hover(container.querySelector<HTMLElement>('[data-group="source:Sports"]')!);
+    list.handleAction('select');
+    expect(main.scrollTop).toBe(0);
+    expect(channelItems()[0].classList.contains('focused')).toBe(true);
+    expect(container.querySelector('.group-item.focused')).toBe(null);
+  });
+
   it('clears the focused channel when the cursor leaves the view', () => {
     hover(channelItems()[1]);
     expect(channelItems()[1].classList.contains('focused')).toBe(true);

@@ -517,7 +517,11 @@ export class ChannelList {
           this.render();
         } else if (focused.dataset.group !== undefined) {
           this.currentGroup = focused.dataset.group as ChannelGroupId;
+          // OK on a category lands on its first channel, wherever the list was.
+          const main = this.container.querySelector<HTMLElement>('.channel-main');
+          if (main) this.scrollGuard.syncOffset(main, 'vertical', 0);
           this.render();
+          this.focusFirstChannel();
         } else if (focused.dataset.recentIndex !== undefined) {
           const item = this.recentItems[parseInt(focused.dataset.recentIndex, 10)];
           if (item?.kind === 'live') {

@@ -212,6 +212,24 @@ describe('TabBar', () => {
     expect(onEnter).toHaveBeenCalledWith('series');
     expect(bar.focused).toBe(false);
   });
+
+  it('the pointer moves the ring onto the item under it and drops it on leaving', () => {
+    bar.init();
+    const over = (el: Element) => el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    over(document.querySelectorAll('.tab-bar-item')[3].querySelector('.tab-bar-icon')!);
+    expect(bar.focused).toBe(true);
+    expect(focusedLabel()).toBe('Series');
+    over(document.body);
+    expect(bar.focused).toBe(false);
+    expect(focusedLabel()).toBe(null);
+  });
+
+  it('gives up D-pad focus when the pointer picks something in the view', () => {
+    bar.init();
+    bar.focus();
+    document.body.dispatchEvent(new CustomEvent('nav:hover', { bubbles: true }));
+    expect(bar.focused).toBe(false);
+  });
 });
 
 it('leaves the search box off the bar', () => {
