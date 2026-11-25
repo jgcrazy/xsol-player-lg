@@ -6,12 +6,18 @@ você** está marcado com **[VOCÊ]**. As imagens saem de
 
 ## Situação em 2026-11-25
 
-- **A conta só oferece Estados Unidos** em "Service Country/Region". Publicar no Brasil
-  exige ser parceiro da Samsung e, para o Brasil, classificação MJ/DEJUS.
-- Pacote `.wgt` assinado com o certificado Samsung `xsol`: **Pre-Test: Pass** no upload.
-  O upload não foi salvo ("Done" não foi clicado).
-- Testado só no emulador `T-samsung-10.0-x86_64`: abre, navega, guarda os dados entre
-  aberturas e toca canal (com travamento do emulador). **Nunca rodou numa TV real.**
+- **Enviado para análise:** v1.0.0 "Submitted" em 46 grupos de modelos (2022 a 2026,
+  Tizen 6.5 a 10, incluindo os licenciados `_LIC`), lançamento 100%, atualização
+  opcional, aceitando defeitos menores.
+- País: só Estados Unidos (única opção da conta). Brasil exige parceria com a Samsung
+  e classificação MJ/DEJUS.
+- Cobrança declarada: "3rd Party Billing". Recursos: só "Player" (H.264, AAC, MPEG-TS,
+  HLS, MSE, WebVTT; sem DRM).
+- Lista de teste informada ao verificador: `store/test-playlist.m3u` pela URL raw do
+  GitHub. **Não apagar nem mover esse arquivo enquanto a análise durar.**
+- Testado só no emulador `T-samsung-10.0-x86_64`. **Nunca rodou numa TV real.**
+- Riscos conhecidos no envio: política de privacidade só em português (o campo pede
+  inglês); lista de teste com um canal, sem filmes, séries ou guia.
 
 ## 1. App Package
 
@@ -111,15 +117,14 @@ ser motivo de reprovação.
 
 ## 7. App Feature Info
 
-Sugestão: **Player** e **Mouse** (o app responde a ponteiro e clique). Sem anúncios,
+Enviado só com **Player**: cada recurso marcado vira item de teste. Sem anúncios,
 sem SSO, sem voz. Ao marcar "Player", o formulário pede a especificação do player:
 reprodução por MSE (HLS e MPEG-TS, DASH), sem DRM obrigatório, legendas WebVTT/SRT/ASS.
 
 ## 8. Verification Info
 
-- **App Description File: pendente.** A Samsung exige o modelo dela (baixar em
-  "download template file" na própria seção). O roteiro de telas da LG em
-  `store/ux-scenario-xsol-player.pdf` serve de base.
+- **App Description File:** `store/samsung/app-description-xsol-player.pptx`, no
+  modelo da Samsung (v1.42), anexado no envio. O modelo se baixa em "download template file" na própria seção.
 - **Geo IP Block:** "Unuse", a não ser que o painel ou as listas de teste bloqueiem
   por país. Se bloquearem, liberar os IPs do laboratório da Samsung (lista no
   checklist) e marcar "Use".
