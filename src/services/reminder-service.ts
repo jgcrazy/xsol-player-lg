@@ -34,6 +34,12 @@ class ReminderServiceImpl {
 
   get devMode(): boolean { return this._devMode; }
 
+  // Samsung Tizen has nothing to raise a reminder with, so the build under
+  // Tizen/ ships without the feature and every entry point hides itself.
+  get supported(): boolean {
+    return typeof window === 'undefined' || !('tizen' in window);
+  }
+
   list(): Reminder[] {
     return StorageService.getReminders();
   }

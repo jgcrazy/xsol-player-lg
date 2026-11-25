@@ -29,7 +29,7 @@ const {
     findChannelId: vi.fn((channel: { id: string }) => channel.id),
     getSourceUrl: vi.fn(() => 'http://host/epg.xml'),
   },
-  reminderMock: { has: vi.fn(() => false), add: vi.fn(), remove: vi.fn() },
+  reminderMock: { supported: true, has: vi.fn(() => false), add: vi.fn(), remove: vi.fn() },
   storageMock: { getCatchupProgressList: vi.fn(() => [] as unknown[]), clearCatchupProgress: vi.fn() },
   archiveMock: {
     load: vi.fn(async () => null as Set<number> | null),

@@ -594,11 +594,11 @@ export class EpgGrid {
                 <span class="epg-legend-item state-future">
                   <i class="epg-legend-dot"></i><span>${t('epg.upcoming')}</span>
                 </span>
-                <button type="button"
+                ${ReminderService.supported ? html`<button type="button"
                         class="epg-legend-item epg-reminder-entry ${this.focusCol === 'legend' ? 'focused' : ''}"
                         data-epg-reminders aria-label="${t('reminderManager.title')}">
                   ${raw(bellIcon(true))}<span>${t('epg.reminder')}</span>
-                </button>
+                </button>` : ''}
               </div>
             </div>
             <div class="epg-programmes-pane ${this.focusCol === 'programmes' ? 'pane-focused' : ''}" id="epg-programmes">
@@ -637,7 +637,7 @@ export class EpgGrid {
                           <div class="epg-prog-title">
                             ${current ? liveBadge() : ''}
                             <span>${p.title}</span>
-                            ${state === 'future' && channel ? raw(bellIcon(ReminderService.has(channelKey(channel), startMs))) : ''}
+                            ${state === 'future' && channel && ReminderService.supported ? raw(bellIcon(ReminderService.has(channelKey(channel), startMs))) : ''}
                             ${progress ? html`<span class="epg-catchup-badge ${progress.completed ? 'watched' : 'resume'}">${t(progress.completed ? 'epg.watched' : 'common.resume')}</span>` : ''}
                           </div>
                           ${progress && !progress.completed && progress.duration > 0 ? html`<div class="epg-catchup-progress"><div class="epg-catchup-progress-fill" style="width: ${Math.min(100, Math.max(0, Math.round(progress.position / progress.duration * 100)))}%"></div></div>` : ''}
@@ -1028,7 +1028,7 @@ export class EpgGrid {
   private toggleReminder(): void {
     const prog = this.getCurrentProgrammes()[this.focusProg];
     const channel = PlaylistService.channels[this.selectedChannelIdx];
-    if (!prog || !channel) return;
+    if (!prog || !channel || !ReminderService.supported) return;
     const chKey = channelKey(channel);
     const startMs = prog.start.getTime();
     if (ReminderService.has(chKey, startMs)) {
@@ -1215,7 +1215,7 @@ export class EpgGrid {
             this.selectedDay++;
             this.focusProg = 0;
             this.render();
-          } else {
+          } else if (ReminderService.supported) {
             this.focusCol = 'legend';
             this.render();
           }

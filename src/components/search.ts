@@ -832,7 +832,7 @@ export class Search {
     const day = formatDayLabel(programme.start);
     const action = state === 'live'
       ? t('search.liveNow')
-      : state === 'future'
+      : state === 'future' && ReminderService.supported
         ? (ReminderService.has(channelKey(channel), programme.start.getTime()) ? t('search.reminderSet') : t('search.setReminder'))
         : XtreamArchiveService.isAvailable(channel, programme.start.getTime()) ? t('search.catchUp') : t('search.openChannel');
     return html`
@@ -854,7 +854,7 @@ export class Search {
     if (!result) return;
     const { channel, programme } = result;
     const now = Date.now();
-    if (programme.start.getTime() > now) {
+    if (programme.start.getTime() > now && ReminderService.supported) {
       const key = channelKey(channel);
       const startMs = programme.start.getTime();
       if (ReminderService.has(key, startMs)) {

@@ -194,6 +194,7 @@ vi.mock('../services/xtream-client', () => ({
 }));
 vi.mock('../services/reminder-service', () => ({
   ReminderService: {
+    supported: true,
     backfillSourceIds: vi.fn(),
     migrateEpgOffsets: vi.fn(),
     listManageable: vi.fn(() => []),

@@ -22,7 +22,7 @@ npm run tizen:test    # shim unit test (key codes, exit)
 - Turns the screensaver off while a video plays.
 
 Off webOS the app already degrades by itself: no Luna bus means no program
-reminder alerts, and the device identity for activation falls back to a
+reminders at all (their entry points hide themselves), and the device identity for activation falls back to a
 per-install code.
 
 ## Packaging and installing
@@ -39,7 +39,7 @@ tizen install -n "XSol Player.wgt" -t <device-name> -- Tizen/dist
 
 On the TV: Apps, type `12345`, turn Developer Mode on and enter the PC's IP.
 
-`config.xml` holds the package id `XSolPlyr01`. Once the app is published the id
+`config.xml` holds the package id `XSolPlayer`. Once the app is published the id
 and the author certificate must stay the same for every update, and the version
 must go up.
 
@@ -61,7 +61,7 @@ the feature but it was never exercised on Tizen.
 | Multitasking: resume after Smart Hub and back | To verify (`visibilitychange` handling exists) |
 | First screen within 10 s | To measure on a TV |
 | Single, clearly visible focus on every page | To verify |
-| Program reminders | Not available without Luna; hide the entry points or drop from the description |
+| Program reminders | Removed on Tizen: `ReminderService.supported` hides every entry point |
 | Package file names: no special characters except space and `_` | **Risk**: bundle files use `-` (`app-worker.js`); the upload pre-test decides |
 | Allowed privileges only | OK (internet, tv.inputdevice, application.launch) |
 

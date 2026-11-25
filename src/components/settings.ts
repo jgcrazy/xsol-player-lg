@@ -584,7 +584,7 @@ export class Settings {
                       ${this.epgOffsetEditor(epgSources, allPlaylists, epgSources[0]?.url)}
                     </div>
                   </div>
-                  ${optionRow(
+                  ${!ReminderService.supported ? '' : optionRow(
                     t('reminderManager.title'),
                     html`<button class="btn btn-secondary" data-focusable id="manage-reminders">
                       ${t('settings.manageReminders', {

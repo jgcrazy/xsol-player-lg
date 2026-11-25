@@ -54,7 +54,7 @@ vi.mock('../services/epg-service', () => ({ EpgService: epgMock }));
 vi.mock('../services/xtream-archive', () => ({ XtreamArchiveService: archiveMock }));
 
 const { reminderMock, toastMock } = vi.hoisted(() => ({
-  reminderMock: { has: vi.fn(() => false), add: vi.fn(), remove: vi.fn() },
+  reminderMock: { supported: true, has: vi.fn(() => false), add: vi.fn(), remove: vi.fn() },
   toastMock: vi.fn(),
 }));
 vi.mock('../services/reminder-service', () => ({ ReminderService: reminderMock }));

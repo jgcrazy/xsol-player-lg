@@ -28,6 +28,13 @@ beforeEach(() => {
 const rem = (over = {}) => ({ channelKey: keyA, channelName: 'A', title: 'Alpha', startMs: 1000, stopMs: 2000, ...over });
 
 describe('ReminderService store', () => {
+  it('is unsupported on Samsung Tizen, where nothing can raise a reminder', () => {
+    expect(ReminderService.supported).toBe(true);
+    (window as unknown as { tizen?: unknown }).tizen = {};
+    expect(ReminderService.supported).toBe(false);
+    delete (window as unknown as { tizen?: unknown }).tizen;
+  });
+
   it('adds, detects, and removes a reminder idempotently', () => {
     expect(ReminderService.has(keyA, 1000)).toBe(false);
     ReminderService.add(rem());
