@@ -184,6 +184,13 @@ describe('Xtream catch-up URLs', () => {
     });
   });
 
+  it('recovers a short /USER/PASS/ID.ts live URL on the account portal only', () => {
+    expect(xtreamCredentialsFromLiveUrl('http://host/u1/p1/42.ts', 'http://host'))
+      .toMatchObject({ streamId: '42', output: 'ts', credentials: { username: 'u1', password: 'p1' } });
+    expect(xtreamCredentialsFromLiveUrl('http://other/u1/p1/42.ts', 'http://host')).toBeNull();
+    expect(xtreamCredentialsFromLiveUrl('http://host/u1/p1/42.ts')).toBeNull();
+  });
+
   it('does not infer credentials from unrelated or query-based URLs', () => {
     expect(xtreamCredentialsFromLiveUrl('http://host/proxy/play/42.ts')).toBeNull();
     expect(xtreamCredentialsFromLiveUrl('http://host/play?stream_id=42')).toBeNull();

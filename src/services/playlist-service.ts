@@ -257,8 +257,9 @@ class PlaylistServiceImpl {
       // two playlists sharing a name/URL stay distinct and deleting/reordering
       // one never re-points another's channels.
       const plKey = pl.id;
-      // Use the Player API catalog to identify Live entries, but keep get.php as
-      // the channel source so provider ordering, headers, URLs, and metadata survive.
+      // The Player API catalog is the channel source when the panel answers it:
+      // get.php carries the whole VOD library too (tens of MB on a TV), so it is
+      // only fetched when the catalog is unavailable.
       let fetchUrl = pl.url;
       let xtreamCredentials: XtreamCredentials | null = null;
       let xtreamOutput: XtreamLiveOutput = 'ts';
@@ -301,34 +302,36 @@ class PlaylistServiceImpl {
       try {
         let parsed: ParsedPlaylist | null = null;
         let playlistError: unknown;
-        try {
-          const loaded = await fetchAndParseM3U(
-            fetchUrl,
-            60000,
-            xtreamCatalogAvailable ? xtreamStreams : undefined,
-            xtreamCredentials?.baseUrl,
-            (progress: M3ULoadProgress) => {
-              sourceProcessed = Math.max(sourceProcessed, progress.channelsProcessed);
-              sourceKept = Math.max(sourceKept, progress.channelsKept);
-              onProgress?.({
-                sourceNumber: load,
-                sourceCount: playlists.length,
-                inputBytes: progress.inputBytes,
-                channelsProcessed: completedProcessed + sourceProcessed,
-                channelsKept: completedKept + sourceKept,
-              });
-            },
-          );
-          parsed = loaded.data;
-        } catch (err) {
-          playlistError = err;
-          if (!xtreamCredentials) throw err;
-          log.warn(
-            'Xtream playlist failed; trying the Player API live catalog',
-            'event=xtream.live_fallback.used',
-            `load=${String(load)}`,
-            'reason=request_failed',
-          );
+        if (!xtreamCatalogAvailable) {
+          try {
+            const loaded = await fetchAndParseM3U(
+              fetchUrl,
+              60000,
+              undefined,
+              xtreamCredentials?.baseUrl,
+              (progress: M3ULoadProgress) => {
+                sourceProcessed = Math.max(sourceProcessed, progress.channelsProcessed);
+                sourceKept = Math.max(sourceKept, progress.channelsKept);
+                onProgress?.({
+                  sourceNumber: load,
+                  sourceCount: playlists.length,
+                  inputBytes: progress.inputBytes,
+                  channelsProcessed: completedProcessed + sourceProcessed,
+                  channelsKept: completedKept + sourceKept,
+                });
+              },
+            );
+            parsed = loaded.data;
+          } catch (err) {
+            playlistError = err;
+            if (!xtreamCredentials) throw err;
+            log.warn(
+              'Xtream playlist failed; trying the Player API live catalog',
+              'event=xtream.live_fallback.used',
+              `load=${String(load)}`,
+              'reason=request_failed',
+            );
+          }
         }
 
         let fallbackStreams: XtreamLiveStream[] | undefined;

@@ -42,13 +42,20 @@ async function setup(page: Page): Promise<void> {
     const url = new URL(route.request().url());
     const action = url.searchParams.get('action');
     const second = url.port === '8082';
-    const body = action === 'get_live_streams'
-      ? [{
-          stream_id: second ? 102 : 101,
-          direct_source: second ? 'http://host/c.m3u8' : 'http://host/b.m3u8',
-          tv_archive: 0,
-        }]
-      : {};
+    // The Player API catalog is the channel source; get.php is its fallback.
+    let body: unknown = {};
+    if (action === 'get_live_categories') {
+      body = [{ category_id: '1', category_name: second ? 'Sports' : 'News' }];
+    } else if (action === 'get_live_streams') {
+      body = [{
+        stream_id: second ? 102 : 101,
+        name: second ? 'Charlie' : 'Bravo',
+        epg_channel_id: 'shared',
+        category_id: '1',
+        direct_source: second ? 'http://host/c.m3u8' : 'http://host/b.m3u8',
+        tv_archive: 0,
+      }];
+    }
     return route.fulfill({
       status: 200,
       contentType: 'application/json',

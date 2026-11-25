@@ -41,7 +41,10 @@ async function setup(page: Page, hasArchive = true): Promise<void> {
     const url = route.request().url();
     let body: unknown;
     if (url.includes('action=get_live_streams')) {
-      body = [{ stream_id: 101, tv_archive: 1, tv_archive_duration: 7 }];
+      body = [{
+        stream_id: 101, name: 'Channel 1', epg_channel_id: 'ch1',
+        tv_archive: 1, tv_archive_duration: 7,
+      }];
     } else if (url.includes('action=get_simple_data_table')) {
       body = {
         epg_listings: [{

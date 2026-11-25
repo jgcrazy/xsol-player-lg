@@ -435,9 +435,12 @@ http://host:8080/live/u1/p1/102.ts`;
     fetchTextMock.mockImplementation((url: string) => {
       if (url.includes('action=get_live_streams')) {
         return Promise.resolve(JSON.stringify([
-          { stream_id: 101, tv_archive: 0 },
-          { stream_id: 102, tv_archive: 0 },
+          { stream_id: 101, name: 'Alpha', epg_channel_id: 'a', category_id: '1', tv_archive: 0 },
+          { stream_id: 102, name: 'Bravo', epg_channel_id: 'b', tv_archive: 0 },
         ]));
+      }
+      if (url.includes('action=get_live_categories')) {
+        return Promise.resolve(JSON.stringify([{ category_id: '1', category_name: 'News' }]));
       }
       if (url.includes('player_api.php')) return Promise.resolve(JSON.stringify({
         server_info: { timezone: 'UTC', timestamp_now: 1784662200, time_now: '2026-07-21 20:30:00' },
@@ -446,22 +449,9 @@ http://host:8080/live/u1/p1/102.ts`;
     });
   });
 
-  it('fetches the derived get.php playlist URL, not the bare base', async () => {
+  it('builds the channels from the Player API without downloading get.php', async () => {
     await PlaylistService.refresh();
-    expect(fetchTextMock).toHaveBeenCalledWith(
-      'http://host:8080/get.php?username=u1&password=p1&type=m3u_plus&output=ts',
-      expect.any(Number),
-    );
-  });
-
-  it('requests HLS for an explicit m3u8 preference', async () => {
-    storageMock.getPlaylists.mockReturnValue([
-      { id: 'x', name: 'Acct', url: 'http://host:8080', source: 'xtream',
-        xtream: { username: 'u1', password: 'p1', liveOutput: 'm3u8' } },
-    ]);
-    await PlaylistService.refresh();
-    const call = fetchTextMock.mock.calls.find(([url]) => url.includes('/get.php?'));
-    expect(new URL(call![0]).searchParams.get('output')).toBe('m3u8');
+    expect(fetchTextMock.mock.calls.some(([url]) => url.includes('/get.php?'))).toBe(false);
   });
 
   it('auto-prefers HLS when the account advertises it', async () => {
@@ -470,22 +460,24 @@ http://host:8080/live/u1/p1/102.ts`;
         xtream: { username: 'u1', password: 'p1', liveOutput: 'auto' } },
     ]);
     fetchTextMock.mockImplementation((url: string) => {
-      if (url.includes('action=get_live_streams')) return Promise.resolve('[]');
+      if (url.includes('action=get_live_streams')) {
+        return Promise.resolve(JSON.stringify([{ stream_id: 101, name: 'Alpha', tv_archive: 0 }]));
+      }
+      if (url.includes('action=get_live_categories')) return Promise.resolve('[]');
       if (url.includes('player_api.php')) return Promise.resolve(JSON.stringify({
         user_info: { auth: 1, allowed_output_formats: ['ts', 'm3u8'] },
         server_info: { timezone: 'UTC' },
       }));
       return Promise.resolve(XT);
     });
-    await PlaylistService.refresh();
-    const call = fetchTextMock.mock.calls.find(([url]) => url.includes('/get.php?'));
-    expect(new URL(call![0]).searchParams.get('output')).toBe('m3u8');
+    const channels = await PlaylistService.refresh();
+    expect(channels[0].url).toBe('http://host:8080/live/u1/p1/101.m3u8');
   });
 
-  it('parses the channels out of the derived playlist', async () => {
+  it('parses the channels out of the Player API catalog', async () => {
     const channels = await PlaylistService.refresh();
     expect(channels.map(c => c.name)).toEqual(['Alpha', 'Bravo']);
-    // Live URLs come straight from the M3U on the native /live/USER/PASS/ID.ts form.
+    expect(channels.map(c => c.group)).toEqual(['News', UNCATEGORIZED_GROUP]);
     expect(channels.every(c => /\/live\/u1\/p1\/\d+\.ts$/.test(c.url))).toBe(true);
   });
 
@@ -533,74 +525,6 @@ not-a-url`;
     ]);
   });
 
-  it('cross-checks alternate routes against the Player API Live catalog', async () => {
-    const mixed = `#EXTM3U
-#EXTINF:-1,Alpha
-http://host:8080/live/u1/p1/101.ts
-#EXTINF:-1,Movie
-http://host:8080/vod/u1/p1/101.mkv
-#EXTINF:-1,Series
-http://host:8080/series/u1/p1/201
-#EXTINF:-1,Bravo
-http://host:8080/play?stream_id=102
-#EXTINF:-1,Movie Query
-http://host:8080/movie/u1/p1/301.mp4?stream_id=102
-#EXTINF:-1,Charlie
-https://host/token/abc?token=new&x=1`;
-    fetchTextMock.mockImplementation((url: string) => {
-      if (url.includes('action=get_live_streams')) {
-        return Promise.resolve(JSON.stringify([
-          { stream_id: 101, tv_archive: 0 },
-          { stream_id: 102, tv_archive: 0 },
-          {
-            stream_id: 103,
-            direct_source: 'https://host/token/abc?x=1&token=old',
-            tv_archive: 0,
-          },
-        ]));
-      }
-      if (url.includes('player_api.php')) return Promise.resolve('{}');
-      return Promise.resolve(mixed);
-    });
-
-    const channels = await PlaylistService.refresh();
-
-    expect(channels.map(channel => channel.name)).toEqual([
-      'Alpha',
-      'Bravo',
-      'Charlie',
-    ]);
-    expect(channels.map(channel => channel.catchupStreamId))
-      .toEqual(['101', '102', '103']);
-  });
-
-  it('keeps M3U metadata for a path-prefixed Xtream portal', async () => {
-    storageMock.getPlaylists.mockReturnValue([
-      { id: 'x', name: 'Acct', url: 'http://host:8080/panel', source: 'xtream',
-        xtream: { username: 'u1', password: 'p1' } },
-    ]);
-    fetchTextMock.mockImplementation((url: string) => {
-      if (url.includes('action=get_live_streams')) {
-        return Promise.resolve(JSON.stringify([
-          { stream_id: 101, tv_archive: 0 },
-        ]));
-      }
-      if (url.includes('player_api.php')) return Promise.resolve('{}');
-      return Promise.resolve(`#EXTM3U
-#EXTINF:-1 custom-field="kept",Alpha
-http://host:8080/panel/live/u1/p1/101.ts`);
-    });
-
-    const channels = await PlaylistService.refresh();
-
-    expect(channels).toHaveLength(1);
-    expect(channels[0]).toMatchObject({
-      name: 'Alpha',
-      sourceAttributes: { 'custom-field': 'kept' },
-      catchupStreamId: '101',
-    });
-  });
-
   it('treats a successful empty Live catalog as authoritative', async () => {
     fetchTextMock.mockImplementation((url: string) => {
       if (url.includes('action=get_live_streams')) return Promise.resolve('[]');
@@ -629,12 +553,6 @@ http://host/series/u1/p1/301.mkv`);
     const channels = await PlaylistService.refresh();
 
     expect(channels.map(channel => channel.name)).toEqual(['Alpha', 'Bravo']);
-  });
-
-  it('does not request live categories when get.php returns channels', async () => {
-    await PlaylistService.refresh();
-    expect(fetchTextMock.mock.calls.some(([url]) =>
-      url.includes('action=get_live_categories'))).toBe(false);
   });
 
   it.each([
@@ -777,79 +695,6 @@ http://host/series/u1/p1/301.mkv`);
     });
     expect(channels[0].catchupSources).toBeUndefined();
     expect(channels[1].catchupSource).toBe('');
-  });
-
-  it('links query-based and direct-source live URLs to archive stream ids', async () => {
-    const nonstandard = `#EXTM3U
-#EXTINF:-1,Alpha
-http://host/play?stream_id=301
-#EXTINF:-1,Bravo
-https://host/token/abc?token=new&x=1`;
-    fetchTextMock.mockImplementation((url: string) => {
-      if (url.includes('action=get_live_streams')) {
-        return Promise.resolve(JSON.stringify([
-          { stream_id: 301, tv_archive: 1, tv_archive_duration: 3 },
-          {
-            stream_id: 302,
-            direct_source: 'https://host/token/abc?x=1&token=old',
-            tv_archive: 1,
-            tv_archive_duration: 4,
-          },
-        ]));
-      }
-      if (url.includes('player_api.php')) {
-        return Promise.resolve(JSON.stringify({ server_info: { timezone: 'UTC' } }));
-      }
-      return Promise.resolve(nonstandard);
-    });
-
-    const channels = await PlaylistService.refresh();
-
-    expect(channels.map(channel => channel.catchupStreamId)).toEqual(['301', '302']);
-    expect(channels.map(channel => channel.catchupDays)).toEqual([3, 4]);
-    expect(channels.every(channel => channel.catchup === 'xtream')).toBe(true);
-  });
-
-  it('drops M3U entries absent from the Live catalog without logging their URLs', async () => {
-    fetchTextMock.mockImplementation((url: string) => {
-      if (url.includes('action=get_live_streams')) {
-        return Promise.resolve(JSON.stringify([
-          { stream_id: 101, tv_archive: 0, tv_archive_duration: 0 },
-          { stream_id: 999, tv_archive: 1, tv_archive_duration: 3 },
-        ]));
-      }
-      if (url.includes('player_api.php')) return Promise.resolve('{}');
-      return Promise.resolve(XT);
-    });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    const channels = await PlaylistService.refresh();
-
-    expect(channels.map(channel => channel.name)).toEqual(['Alpha']);
-    expect(warn.mock.calls.map(args => args.join(' ')).join('\n')).not.toContain('/live/u1/p1/');
-    warn.mockRestore();
-  });
-
-  it('keeps provider-supplied M3U catch-up metadata', async () => {
-    const withCatchup = XT.replace(
-      'tvg-id="a"',
-      'tvg-id="a" catchup="default" catchup-days="3" catchup-source="http://host/archive/{utc}"',
-    );
-    fetchTextMock.mockImplementation((url: string) => {
-      if (url.includes('action=get_live_streams')) {
-        return Promise.resolve(JSON.stringify([
-          { stream_id: 101, tv_archive: 1, tv_archive_duration: 7 },
-        ]));
-      }
-      if (url.includes('player_api.php')) return Promise.resolve('{}');
-      return Promise.resolve(withCatchup);
-    });
-    const channels = await PlaylistService.refresh();
-    expect(channels[0]).toMatchObject({
-      catchup: 'default',
-      catchupDays: 3,
-      catchupSource: 'http://host/archive/{utc}',
-    });
   });
 
   it('keeps one tab for the account even when its feed is unreachable', async () => {

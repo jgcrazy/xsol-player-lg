@@ -946,16 +946,7 @@ test.describe('Settings Xtream live output', () => {
     }
   });
 
-  test('saving HLS reloads the account with output=m3u8', async ({ page }) => {
-    await page.route('**/get.php*', (route) => {
-      const output = new URL(route.request().url()).searchParams.get('output');
-      const channel = output === 'm3u8' ? 'HLS Channel' : 'TS Channel';
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/x-mpegurl',
-        body: `#EXTM3U\n#EXTINF:-1,${channel}\nhttp://streams.example.com/live`,
-      });
-    });
+  test('saving HLS reloads the account with m3u8 stream URLs', async ({ page }) => {
     await page.route('**/xmltv.php*', route =>
       route.fulfill({ status: 200, contentType: 'application/xml', body: '<tv></tv>' }));
     await page.route('**/player_api.php*', (route) => {
@@ -964,11 +955,7 @@ test.describe('Settings Xtream live output', () => {
         status: 200,
         contentType: 'application/json',
         body: action === 'get_live_streams'
-          ? JSON.stringify([{
-              stream_id: 101,
-              direct_source: 'http://streams.example.com/live',
-              tv_archive: 0,
-            }])
+          ? JSON.stringify([{ stream_id: 101, name: 'Channel 1', tv_archive: 0 }])
           : '{}',
       });
     });
@@ -983,20 +970,20 @@ test.describe('Settings Xtream live output', () => {
     });
 
     await page.goto('/');
-    await expect(page.locator('.channel-main .channel-item')).toContainText('TS Channel');
+    await expect(page.locator('.channel-main .channel-item')).toContainText('Channel 1');
     await enterSettings(page, 'sources');
     await page.locator('#xtream-output-x1 .dropdown-trigger').click();
     await page.locator('#xtream-output-x1 [data-dropdown-value="m3u8"]').click();
 
-    const hlsRequest = page.waitForRequest((request) => {
-      const url = new URL(request.url());
-      return url.pathname.endsWith('/get.php') && url.searchParams.get('output') === 'm3u8';
-    });
+    const reload = page.waitForRequest(request => request.url().includes('action=get_live_streams'));
     await page.locator('#save-settings').click();
-    await hlsRequest;
+    await reload;
 
     await expect(page.locator('#view-channels')).toBeVisible();
-    await expect(page.locator('.channel-main .channel-item')).toContainText('HLS Channel');
+    const hlsStream = page.waitForRequest(request =>
+      request.url() === 'http://host.example.com:8080/live/u1/p1/101.m3u8');
+    await page.locator('.channel-main .channel-item').click();
+    await hlsStream;
     await expect.poll(() => page.evaluate(() => {
       const playlists = JSON.parse(localStorage.getItem('iptv_playlists') || '[]');
       return playlists[0]?.xtream?.liveOutput;

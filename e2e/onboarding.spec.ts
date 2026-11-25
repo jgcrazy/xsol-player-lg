@@ -242,8 +242,25 @@ test('the configured accesses can be selected and removed', async ({ page }) => 
   // Only the access actually in use says so: the portal list arrived switched off.
   await expect(page.locator('.access-row.is-in-use .access-row-name')).toHaveText(['P1']);
 
-  // Selecting one leaves it as the only access in use.
+  // Selecting one leaves it as the only access in use and opens the start
+  // screen with the new list, without the old channels showing through.
+  await page.evaluate(() => {
+    const seen = (window as unknown as { channelsSeen: boolean });
+    seen.channelsSeen = false;
+    const channels = document.getElementById('view-channels')!;
+    new MutationObserver(() => {
+      if (getComputedStyle(channels).display !== 'none'
+        && getComputedStyle(document.getElementById('view-loading')!).display !== 'none') {
+        seen.channelsSeen = true;
+      }
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+  });
   await page.locator('[data-access-action="use"][data-id="xsol-web-1"]').click();
+  await expect(page.locator('#view-loading')).toBeHidden();
+  await expect(page.locator('#view-channels')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { channelsSeen: boolean }).channelsSeen))
+    .toBe(false);
+  await enterTab(page, 'access');
   await expect(page.locator('.access-row.is-in-use .access-row-name')).toHaveText(['N1']);
   await expect.poll(() => page.evaluate(() =>
     (JSON.parse(localStorage.getItem('iptv_playlists') || '[]') as Array<{ id: string; enabled?: boolean }>)

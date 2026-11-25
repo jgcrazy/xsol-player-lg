@@ -110,7 +110,8 @@ export function xtreamCredentialsFromLiveUrl(
     const usernameIndex = prefixed ? 1 : 0;
     const streamPart = parts[usernameIndex + 2];
     const match = streamPart.match(/^([^/.]+)(?:\.(ts|m3u8))?$/i);
-    if (!match || (!prefixed && match[2])) return null;
+    // A bare /USER/PASS/ID.ts is only trusted on the account's own portal.
+    if (!match || (!prefixed && match[2] && !baseUrl)) return null;
     return {
       credentials: {
         baseUrl: credentialBase,

@@ -79,7 +79,6 @@ class App {
   private settings!: Settings;
   private access!: Access;
   private home!: Home;
-  private returnToAccess = false;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private homePresentation: PlayerPresentation | null = null;
   private homePreviewActive = false;
@@ -262,13 +261,8 @@ class App {
     });
 
     this.access = new Access(this.views.access, {
-      // Stay on Access through the reload: the user is watching it for the result.
-      onPlaylistChanged: (signedIn) => {
-        // ...unless setup is done: the first list on a fresh install, or the one
-        // just signed in with on the TV, opens the start screen like a launch.
-        this.returnToAccess = !signedIn && PlaylistService.channels.length > 0;
-        void this.onSettingsSaved('reload');
-      },
+      // A new or switched access opens the start screen like a launch.
+      onPlaylistChanged: () => { void this.reloadFromAccess(); },
       // A locked device has nowhere to go back to: Back offers to exit instead.
       onBack: () => (ActivationService.locked ? this.confirmExit() : this.leaveToStart()),
       onRevealTabBar: () => {
@@ -749,7 +743,6 @@ class App {
         this.channelList.render();
         // First run: the Access screen carries the MAC, key and portal QR code the
         // customer needs, and picks the playlist up as soon as the portal has one.
-        this.returnToAccess = false;
         this.showView('access');
         this.access.open();
         return;
@@ -791,11 +784,7 @@ class App {
       this.tabBar.setSections(hasXtream);
 
       this.channelList.render();
-      if (this.returnToAccess) {
-        this.returnToAccess = false;
-        this.showView('access');
-        this.access.open();
-      } else if (StorageService.getStartView() === 'home') {
+      if (StorageService.getStartView() === 'home') {
         this.showHome();
       } else {
         this.showView('channels');
@@ -857,8 +846,6 @@ class App {
       this.settings.render();
       showToast(await this.accountExpiredMessage(true) ?? t('app.loadFailed'));
     } finally {
-      // A failed load lands on Settings; a later load must not jump back to Access.
-      this.returnToAccess = false;
       hide(this.views.loading);
       done();
     }
@@ -1916,6 +1903,14 @@ class App {
     this.sidebar.refresh();
   }
 
+
+  // Loads straight behind the loading screen, so the old channels never flash
+  // up; the guide refetches only when stale or the new list brought new channels.
+  private async reloadFromAccess(): Promise<void> {
+    this.search.invalidateCatalog();
+    await Promise.all([clearCachedPlaylist(), clearCachedCatalog()]);
+    await this.loadData(false);
+  }
 
   private async onSettingsSaved(action: SaveAction): Promise<void> {
     if (action === 'edit-channels') {
