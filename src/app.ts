@@ -42,6 +42,8 @@ import { showToast } from './components/toast';
 import { showNumberEntry, hideNumberEntry } from './components/number-entry';
 import { ReminderService } from './services/reminder-service';
 import { ReminderPrompt } from './components/reminder-prompt';
+import { ConfirmationPrompt } from './components/confirmation-prompt';
+import { watchNetwork } from './services/network-status';
 import { ReminderManager } from './components/reminder-manager';
 import { setDisplayTz, setTimeFormat } from './utils/time';
 import { initTheme, applyTheme, applyOverlayStyle, applyTextSize } from './services/theme-service';
@@ -87,6 +89,7 @@ class App {
   private sidebar!: Sidebar;
   private menu!: PlayerMenu;
   private reminderPrompt = new ReminderPrompt();
+  private networkPrompt = new ConfirmationPrompt();
   private pinPrompt = new PinPrompt();
   private reminderManager!: ReminderManager;
   private reminderManagerOrigin: 'settings' | 'epg' = 'settings';
@@ -406,6 +409,22 @@ class App {
       onSearchClose: () => this.handleSearchClose(),
     });
     this.tabBar.init();
+    // Said once per drop and taken down when the link returns; the views keep
+    // their own retry and error states underneath.
+    watchNetwork((online) => {
+      if (online) {
+        this.networkPrompt.hide();
+        return;
+      }
+      this.networkPrompt.show({
+        title: t('network.offlineTitle'),
+        message: t('network.offlineMessage'),
+        confirmLabel: t('network.exit'),
+        cancelLabel: t('network.dismiss'),
+        onConfirm: () => { void this.exitApp(); },
+        onCancel: () => {},
+      });
+    });
 
     KeyHandler.init();
     KeyHandler.setHandler((action, event) => {
@@ -1577,6 +1596,7 @@ class App {
   // Which modal/overlay is holding input, for the key diagnostic timeline: a
   // "button does nothing" report is usually an unexpected consumer, not a lost key.
   private keyConsumer(currentView: string): string {
+    if (this.networkPrompt.visible) return 'network_prompt';
     if (this.reminderPrompt.visible) return 'reminder_prompt';
     if (this.epgGrid.isPromptVisible) return 'epg_prompt';
     if (this.settings.isPromptVisible) return 'settings_prompt';
@@ -1602,6 +1622,10 @@ class App {
 
     // A reminder prompt overlays every view and consumes input first.
     // The PIN entry is modal over everything else.
+    if (this.networkPrompt.visible) {
+      this.networkPrompt.handleAction(action);
+      return;
+    }
     if (this.pinPrompt.visible) {
       this.pinPrompt.handleAction(action, event);
       return;

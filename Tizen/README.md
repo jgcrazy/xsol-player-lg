@@ -20,6 +20,8 @@ npm run tizen:test    # shim unit test (key codes, exit)
   `CONFIG.KEYS`, so `KeyHandler` is unchanged.
 - `window.close()` exits the application (Return on the start screen).
 - Turns the screensaver off while a video plays.
+- Raises Samsung's network state changes as `online` / `offline` events, which
+  the app answers with its "no network" pop-up.
 
 Off webOS the app already degrades by itself: no Luna bus means no program
 reminders at all (their entry points hide themselves), and the device identity for activation falls back to a
@@ -53,7 +55,7 @@ the feature but it was never exercised on Tizen.
 | Return on the first page leaves to Smart Hub; on a sub-page goes back | To verify (shim maps Return and exit) |
 | Exit key returns to TV | System-handled; to verify |
 | Screensaver off during playback | Shim; to verify on a real TV |
-| Network loss shows a pop-up, also during playback, and the app recovers on reconnect | **Missing**: no offline pop-up in the app |
+| Network loss shows a pop-up, also during playback, and the app recovers on reconnect | Pop-up added (shared code); to verify. During playback the player still skips to the next channel after its retries |
 | Language follows the TV menu language | To verify (`navigator.language`) |
 | Unassigned keys do nothing | To verify |
 | Play / Pause / Stop / FF / RW keys and on-screen controls | To verify with the MSE engines |
@@ -63,7 +65,7 @@ the feature but it was never exercised on Tizen.
 | Single, clearly visible focus on every page | To verify |
 | Program reminders | Removed on Tizen: `ReminderService.supported` hides every entry point |
 | Package file names: no special characters except space and `_` | **Risk**: bundle files use `-` (`app-worker.js`); the upload pre-test decides |
-| Allowed privileges only | OK (internet, tv.inputdevice, application.launch) |
+| Allowed privileges only | OK (internet, tv.inputdevice, application.launch, network.public) |
 
 ## Store submission material (TV Seller Office)
 

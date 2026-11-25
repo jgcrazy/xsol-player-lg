@@ -40,6 +40,18 @@
     try { tizen.application.getCurrentApplication().exit(); } catch (e) { /* already exiting */ }
   };
 
+  // Samsung's own network listener, raised as the standard events the app
+  // watches (src/services/network-status.ts).
+  try {
+    var network = window.webapis && webapis.network;
+    if (network) {
+      network.addNetworkStateChangeListener(function (state) {
+        if (state === network.NetworkState.GATEWAY_DISCONNECTED) window.dispatchEvent(new Event('offline'));
+        else if (state === network.NetworkState.GATEWAY_CONNECTED) window.dispatchEvent(new Event('online'));
+      });
+    }
+  } catch (e) { /* not available on the emulator */ }
+
   // Samsung requires the screensaver off while video plays (media events do not
   // bubble, hence capture).
   function screenSaver(on) {
