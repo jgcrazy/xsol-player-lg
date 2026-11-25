@@ -7,6 +7,7 @@ Files for the Seller Lounge submission (see `lg-submission.md`):
 | `icon-512.png`, `icon-400.png` | 512 x 512, 400 x 400 |
 | `background-1920x1080.png` | 1920 x 1080 |
 | `screenshots/*-1280x720.png`, `*-960x540.png` | the two sizes the store accepts |
+| `samsung/*` | the Samsung TV Seller Office set (see `samsung-submission.md`) |
 
 ## Regenerate
 

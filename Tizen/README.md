@@ -5,7 +5,9 @@ untouched: `build.mjs` takes the desktop (preview) bundle, where the player runs
 on the bundled MSE engines instead of the webOS native pipeline, and adds
 `config.xml` plus `tizen-shim.js`.
 
-**Status: scaffold. Never run on a Samsung TV or the Tizen emulator.**
+**Status: runs on the Tizen TV emulator (opens, navigates, keeps its data across
+launches, plays a channel). Never run on a real Samsung TV.** Store material and
+the state of the Seller Office entry are in `store/samsung-submission.md`.
 
 ```bash
 npm run tizen:build   # writes Tizen/dist/, the folder to package
@@ -58,13 +60,13 @@ the feature but it was never exercised on Tizen.
 | Network loss shows a pop-up, also during playback, and the app recovers on reconnect | Pop-up added (shared code); to verify. During playback the player still skips to the next channel after its retries |
 | Language follows the TV menu language | To verify (`navigator.language`) |
 | Unassigned keys do nothing | To verify |
-| Play / Pause / Stop / FF / RW keys and on-screen controls | To verify with the MSE engines |
+| Play / Pause / Stop / FF / RW keys and on-screen controls | Live playback starts on the emulator; the keys are still to verify |
 | Volume and mute | System-handled; to verify |
 | Multitasking: resume after Smart Hub and back | To verify (`visibilitychange` handling exists) |
 | First screen within 10 s | To measure on a TV |
 | Single, clearly visible focus on every page | To verify |
 | Program reminders | Removed on Tizen: `ReminderService.supported` hides every entry point |
-| Package file names: no special characters except space and `_` | **Risk**: bundle files use `-` (`app-worker.js`); the upload pre-test decides |
+| Package file names: no special characters except space and `_` | OK: the Seller Office upload pre-test passes with the `-` names |
 | Allowed privileges only | OK (internet, tv.inputdevice, application.launch, network.public) |
 
 ## Store submission material (TV Seller Office)
