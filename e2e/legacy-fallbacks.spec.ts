@@ -211,7 +211,7 @@ test('no flex-gap container separates an element from loose text', async ({ page
   };
   await collect();
 
-  for (const section of ['epg', 'settings', 'search', 'live'] as const) {
+  for (const section of ['epg', 'settings', 'live'] as const) {
     await enterTab(page, section);
     await page.waitForTimeout(300);
     await collect();

@@ -23,9 +23,8 @@ test('the tab bar is docked (always visible) and offsets the content below it', 
 
   // Always visible on the channels view — no pointer reveal needed.
   await expect(page.locator('.tab-bar')).toBeVisible();
-  await expect(page.locator('.tab-bar-item')).toHaveText(['Home', 'TV', 'Movies', 'Series', 'Settings', '']);
-  // Search is the far-right magnifier icon (no text label).
-  await expect(page.locator('.tab-bar-item[data-section="search"] svg')).toBeVisible();
+  await expect(page.locator('.tab-bar-item')).toHaveText(['Home', 'TV', 'Movies', 'Series', 'Settings']);
+  await expect(page.locator('.tab-bar-search')).toHaveCount(0);
   // Docked → the view sits below the bar (top offset applied via the body class).
   await expect(page.locator('body.tabbar-docked')).toHaveCount(1);
 });
@@ -126,7 +125,7 @@ test('the tab bar is hidden during full-screen playback', async ({ page }) => {
   await expect(page.locator('body.tabbar-docked')).toHaveCount(0);
 });
 
-test('the search box keeps the current view until a query is typed, then covers it', async ({ page }) => {
+test.skip('the search box keeps the current view until a query is typed, then covers it', async ({ page }) => {
   await seedXtream(page);
   await routeLiveManifest(page);
   await page.goto('/');
@@ -150,7 +149,7 @@ test('the search box keeps the current view until a query is typed, then covers 
   await expect(page.locator('#view-channels')).toBeVisible();
 });
 
-test('opening Search does not cancel the catalog loading underneath it', async ({ page }) => {
+test.skip('opening Search does not cancel the catalog loading underneath it', async ({ page }) => {
   await seedXtream(page);
   await routeLiveManifest(page);
   let releaseCategories = () => {};
@@ -199,7 +198,7 @@ test('opening Search does not cancel the catalog loading underneath it', async (
   await expect(page.locator('#view-movies')).toContainText('Movie One');
 });
 
-test('M3U-only shows a docked bar with Home/TV/Settings/Search only (no Movies/Series)', async ({ page }) => {
+test('M3U-only shows a docked bar with Home/TV/Settings only (no Movies/Series)', async ({ page }) => {
   await page.route('**/playlist.m3u', (route) =>
     route.fulfill({ status: 200, contentType: 'application/x-mpegurl', body: SAMPLE_M3U }));
   await routeLiveManifest(page);
@@ -213,21 +212,17 @@ test('M3U-only shows a docked bar with Home/TV/Settings/Search only (no Movies/S
 
   // The bar is docked, but with the reduced M3U section set.
   await expect(page.locator('.tab-bar')).toBeVisible();
-  await expect(page.locator('.tab-bar-item')).toHaveText(['Home', 'TV', 'Settings', '']);
+  await expect(page.locator('.tab-bar-item')).toHaveText(['Home', 'TV', 'Settings']);
   await expect(page.locator('.tab-bar-item[data-section="movies"]')).toHaveCount(0);
   await expect(page.locator('.tab-bar-item[data-section="series"]')).toHaveCount(0);
-  await expect(page.locator('.tab-bar-item[data-section="search"] svg')).toBeVisible();
   await expect(page.locator('body.tabbar-docked')).toHaveCount(1);
 
-  // The search magnifier sits right before the clock's divider.
   const clock = (await page.locator('.tab-bar-clock').boundingBox())!;
-  const icon = (await page.locator('.tab-bar-search .search-icon').boundingBox())!;
-  expect(clock.x - (icon.x + icon.width)).toBe(34);
   const inner = (await page.locator('.tab-bar-inner').boundingBox())!;
   expect((inner.x + inner.width) - (clock.x + clock.width)).toBeLessThan(1);
 });
 
-test('no playlist or account configured shows Home/TV/Settings/Search only (no Movies/Series)', async ({ page }) => {
+test('no playlist or account configured shows Home/TV/Settings only (no Movies/Series)', async ({ page }) => {
   // Seed nothing — first run opens the Access screen with the bar docked.
   await page.goto('/');
   await expect(page.locator('#view-access')).toBeVisible();
@@ -236,7 +231,7 @@ test('no playlist or account configured shows Home/TV/Settings/Search only (no M
   await expect(page.locator('.tab-bar')).toBeVisible();
   await expect(page.locator('.tab-bar-item[data-section="movies"]')).toHaveCount(0);
   await expect(page.locator('.tab-bar-item[data-section="series"]')).toHaveCount(0);
-  await expect(page.locator('.tab-bar-item')).toHaveText(['Home', 'TV', 'Settings', '']);
+  await expect(page.locator('.tab-bar-item')).toHaveText(['Home', 'TV', 'Settings']);
 });
 
 test('Cancel in a Settings category returns to the cards, still under Settings', async ({ page }) => {

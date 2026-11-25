@@ -60,7 +60,7 @@ test('selecting a group filters the channel list', async ({ page }) => {
   await expect(page.locator('.channel-main')).not.toContainText('Delta Sports');
 });
 
-test('M3U-only Search (via the tab bar) filters channels into a vertical list', async ({ page }) => {
+test.skip('M3U-only Search (via the tab bar) filters channels into a vertical list', async ({ page }) => {
   await routePlaylist(page, SEARCH_M3U);
   await seedPlaylist(page);
   await page.goto('/');
@@ -76,7 +76,7 @@ test('M3U-only Search (via the tab bar) filters channels into a vertical list', 
   await expect(page.locator('.catalog-rail')).toHaveCount(0);
 });
 
-test('M3U-only Search: a pointer click plays the channel', async ({ page }) => {
+test.skip('M3U-only Search: a pointer click plays the channel', async ({ page }) => {
   await routePlaylist(page, SEARCH_M3U);
   await routeLiveManifest(page);
   await seedPlaylist(page);
@@ -118,7 +118,7 @@ test('channel rows fit both text lines in their fixed box', async ({ page }) => 
 
 // Each result section has its own scroll box, so a lone Channels list has to
 // fill the view rather than stop at the height a second section would need.
-test('M3U-only Search fills the view when Channels is the only section', async ({ page }) => {
+test.skip('M3U-only Search fills the view when Channels is the only section', async ({ page }) => {
   const many = ['#EXTM3U'];
   for (let i = 0; i < 12; i++) {
     many.push(`#EXTINF:-1 group-title="News",Alpha ${i}`, `http://streams.example.com/${i}.m3u8`);

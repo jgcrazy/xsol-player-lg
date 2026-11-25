@@ -163,16 +163,6 @@ const M3U_SCREENS: Screen[] = [
     },
   },
   {
-    name: 'search',
-    budget: 0,
-    go: async (p) => {
-      await enterTab(p, 'search');
-      // The results view only covers the current one once a query is typed.
-      await p.locator('.tab-bar-search-input').fill('channel');
-      await expect(p.locator('#view-search')).toBeVisible();
-    },
-  },
-  {
     name: 'favorites-manage',
     budget: 0,
     go: async (p) => {
@@ -269,26 +259,14 @@ const M3U_SCREENS: Screen[] = [
     },
   },
   {
-    name: 'search-empty',
+    name: 'reminders',
     budget: 0,
     go: async (p) => {
-      await enterTab(p, 'search');
-      await p.locator('.tab-bar-search-input').fill('zzqqxx');
-      await expect(p.locator('#view-search')).toBeVisible();
-      await expect(p.locator('#view-search .catalog-tile')).toHaveCount(0);
-      // No tiles is also true while the search is still running: wait for its verdict.
-      await expect(p.locator('#view-search .search-empty')).toHaveText('No results found.');
       // The digit echo of the previous step fades on a timer the two pages do
       // not share, like a toast.
       await p.locator('.number-entry.visible').evaluateAll((echoes) => {
         echoes.forEach((echo) => echo.classList.remove('visible'));
       });
-    },
-  },
-  {
-    name: 'reminders',
-    budget: 0,
-    go: async (p) => {
       await enterSettings(p, 'guide');
       await p.locator('#manage-reminders').click();
       await expect(p.locator('.reminder-manager-view')).toBeVisible();

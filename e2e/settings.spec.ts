@@ -268,8 +268,6 @@ test.describe('Settings navigation', () => {
       const result = {
         button: seconds(getComputedStyle(document.querySelector('#save-settings')!)
           .transitionDuration),
-        search: seconds(getComputedStyle(document.querySelector('.tab-bar-search-input')!)
-          .transitionDuration),
         liveBadge: getComputedStyle(liveBadge).animationName,
         playingIndicator: getComputedStyle(
           motionFixtures.querySelector('.playing-indicator')!,
@@ -294,7 +292,6 @@ test.describe('Settings navigation', () => {
       motionFixtures.remove();
       return result;
     });
-    expect(durations.search.every(value => value <= 0.000001)).toBe(true);
     // Focus feedback is instant in every mode: buttons carry no transition at all.
     expect(durations.button.every(value => value <= 0.000001)).toBe(true);
     expect(durations.liveBadge).toBe('liveBadgeDotPulse');

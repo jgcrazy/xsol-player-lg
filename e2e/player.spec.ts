@@ -884,7 +884,7 @@ test('every key press is logged, not just the digits', async ({ page }) => {
   ]));
 });
 
-test('a press swallowed by the search box is still logged, without its code',
+test.skip('a press swallowed by the search box is still logged, without its code',
   async ({ page }) => {
     const keyLogs = captureKeyLogs(page);
     await playFirstChannel(page, SEARCH_M3U);

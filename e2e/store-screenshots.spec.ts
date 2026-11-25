@@ -224,15 +224,6 @@ test('captures the store screenshots', async ({ page }) => {
   ]);
 
   await enterTab(page, 'home');
-  await enterTab(page, 'search');
-  await page.locator('.tab-bar-search-input').fill('s');
-  await page.waitForTimeout(1500);
-  await shot(page, '6-search');
-  await annotate(page, '6-search', [
-    ['.tab-bar-search-input', 'Search field', 'Type with the on-screen keyboard (or the remote); results update as you type across channels, programs, movies and series.'],
-  ]);
-  await page.locator('.tab-bar-search-input').fill('');
-
   await enterTab(page, 'settings');
   await expect(page.locator('#view-prefs')).toBeVisible();
   await page.waitForTimeout(800);

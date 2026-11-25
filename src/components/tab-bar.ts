@@ -29,7 +29,8 @@ export const SECTIONS = [
   { id: 'series', labelKey: 'nav.series', view: 'series', xtreamOnly: true, inBar: true, icon: SERIES_ICON },
   { id: 'access', labelKey: 'nav.access', view: 'access', xtreamOnly: false, inBar: false, icon: '' },
   { id: 'settings', labelKey: 'nav.settings', view: 'settings', xtreamOnly: false, inBar: true, icon: SETTINGS_ICON },
-  { id: 'search', labelKey: 'nav.search', view: 'search', xtreamOnly: false, inBar: true, icon: '' },
+  // Off the bar for now; the inline search box and the Search view stay wired.
+  { id: 'search', labelKey: 'nav.search', view: 'search', xtreamOnly: false, inBar: false, icon: '' },
 ] as const;
 
 export type Section = typeof SECTIONS[number]['id'];
@@ -368,7 +369,7 @@ export class TabBar {
           `;
           })}
         </div>
-        <div class="tab-bar-search ${this.searchExpanded ? 'expanded' : ''}" data-key="search-slot" data-morph-preserve></div>
+        ${searchIdx < 0 ? '' : html`<div class="tab-bar-search ${this.searchExpanded ? 'expanded' : ''}" data-key="search-slot" data-morph-preserve></div>`}
         <div class="tab-bar-clock" data-key="clock">
           <span class="tab-bar-time">${formatClock(now.getHours(), now.getMinutes())}</span>
           <span class="tab-bar-date">${shortDate(now)}</span>

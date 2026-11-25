@@ -32,7 +32,7 @@ describe('TabBar', () => {
   it('renders the app title and the full section set for an Xtream account', () => {
     expect(bar.shown).toBe(true);
     expect(document.querySelector('.tab-bar-title')?.textContent).toBe('XSol Player');
-    expect(items()).toEqual(['Home', 'TV', 'Movies', 'Series', 'Settings', 'Search']);
+    expect(items()).toEqual(['Home', 'TV', 'Movies', 'Series', 'Settings']);
     expect(focusedLabel()).toBe(null); // shown but not focused → no ring
     expect(document.body.classList.contains('tabbar-docked')).toBe(true);
   });
@@ -49,9 +49,9 @@ describe('TabBar', () => {
     expect(legend()).toEqual([]);
   });
 
-  it('renders only Home/TV/Settings/Search for an M3U-only account', () => {
+  it('renders only Home/TV/Settings for an M3U-only account', () => {
     bar.setSections(false);
-    expect(items()).toEqual(['Home', 'TV', 'Settings', 'Search']);
+    expect(items()).toEqual(['Home', 'TV', 'Settings']);
   });
 
   it('focus() puts the ring on the active tab', () => {
@@ -105,7 +105,7 @@ describe('TabBar', () => {
     bar.setActive('access');
     expect(activeLabel()).toBe('Home');
     // Neither has an item of its own to offer.
-    expect(items()).toEqual(['Home', 'TV', 'Movies', 'Series', 'Settings', 'Search']);
+    expect(items()).toEqual(['Home', 'TV', 'Movies', 'Series', 'Settings']);
   });
 
   it('shows a clock and keeps it current while docked', () => {
@@ -214,7 +214,12 @@ describe('TabBar', () => {
   });
 });
 
-describe('TabBar inline search', () => {
+it('leaves the search box off the bar', () => {
+  expect(document.querySelector('.tab-bar-search')).toBeNull();
+});
+
+// Search is off the bar for now (inBar: false); kept to re-enable it.
+describe.skip('TabBar inline search', () => {
   const input = () => document.querySelector<HTMLInputElement>('.tab-bar-search-input');
   const expanded = () => !!document.querySelector('.tab-bar-search.expanded');
 

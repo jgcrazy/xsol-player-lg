@@ -7,6 +7,9 @@ import {
   readUserDataStore,
 } from './helpers';
 
+// Search is off the tab bar for now; kept to re-enable it.
+test.skip(true, 'Search is off the tab bar for now');
+
 function xmltvDate(date: Date): string {
   return date.toISOString().replace(/[-:T]/g, '').slice(0, 14) + ' +0000';
 }
