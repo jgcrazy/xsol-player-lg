@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- version is written by build.mjs from package.json. The package id (the 10
+     characters before the dot) must never change once the app is published. -->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://xsol.player/tizen" version="0.0.0" viewmodes="maximized">
+  <tizen:application id="XSolPlyr01.XSolPlayer" package="XSolPlyr01" required_version="6.5"/>
+  <tizen:profile name="tv-samsung"/>
+  <name>XSol Player</name>
+  <description>Player with M3U, Xtream, XMLTV, and catch-up.</description>
+  <author>XSol</author>
+  <content src="index.html"/>
+  <icon src="icon.png"/>
+  <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+  <access origin="*" subdomains="true"/>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+  <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                 encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

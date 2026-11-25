@@ -22,6 +22,8 @@
     "web": "npm run typecheck && node WEB/build.mjs && node WEB/serve.mjs",
     "web:build": "node WEB/build.mjs",
     "web:test": "node --test WEB/serve.test.mjs",
+    "tizen:build": "node Tizen/build.mjs",
+    "tizen:test": "node --test Tizen/shim.test.mjs",
     "screenshots": "node scripts/generate-screenshots.mjs",
     "lint": "npm run lint:css && npm run lint:js",
     "lint:css": "stylelint \"css/**/*.css\"",
