@@ -101,6 +101,17 @@ afterEach(() => {
 });
 
 describe('PanelClient registration', () => {
+  it('registers a Samsung TV under its own name and platform', async () => {
+    (window as unknown as { tizen?: unknown }).tizen = {};
+    try {
+      await PanelClient.checkActivation();
+    } finally {
+      delete (window as unknown as { tizen?: unknown }).tizen;
+    }
+    const register = panel.calls.find(c => c.path === `${API}/register`)!;
+    expect(register.body).toMatchObject({ device_name: 'Samsung Tizen TV', platform: 'tizen' });
+  });
+
   it('registers once, then signs with the secret the panel issued', async () => {
     await PanelClient.checkActivation();
     await PanelClient.checkActivation();

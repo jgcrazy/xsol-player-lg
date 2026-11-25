@@ -3,6 +3,7 @@ import { StorageService } from '../storage-service';
 import { hmacSha256Hex } from '../../utils/sha256';
 import { createLogger } from '../../utils/logger';
 import { resolveDeviceIdentity } from './device-identity';
+import { isTizen } from '../../utils/platform';
 
 const log = createLogger('Panel');
 
@@ -111,14 +112,19 @@ function captureLinkFields(data: PanelData): void {
   if (changed) StorageService.setDeviceLink(state);
 }
 
+// What the panel lists this install as.
+function deviceName(): string {
+  return isTizen() ? CONFIG.XSOL.TIZEN_DEVICE_NAME : CONFIG.XSOL.DEVICE_NAME;
+}
+
 async function register(): Promise<void> {
   const identity = await resolveDeviceIdentity();
   const body = JSON.stringify({
     device_id: identity.deviceId,
     device_proof: identity.proof,
-    device_name: CONFIG.XSOL.DEVICE_NAME,
+    device_name: deviceName(),
     app_version: CONFIG.VERSION,
-    platform: 'webos',
+    platform: isTizen() ? 'tizen' : 'webos',
   });
   const response = await send('POST', `${CONFIG.XSOL.API_PREFIX}/register`, body, {
     'Content-Type': 'application/json',
@@ -220,12 +226,12 @@ export const PanelClient = {
   },
 
   checkActivation(): Promise<PanelResponse> {
-    return signedPost('check-activation', { device_name: CONFIG.XSOL.DEVICE_NAME });
+    return signedPost('check-activation', { device_name: deviceName() });
   },
 
   /** Explicit user action only: the panel will not revive an admin-deleted device on a passive check. */
   activateDevice(): Promise<PanelResponse> {
-    return signedPost('activate-device', { device_name: CONFIG.XSOL.DEVICE_NAME });
+    return signedPost('activate-device', { device_name: deviceName() });
   },
 
   heartbeat(watching?: WatchingInfo | null): Promise<PanelResponse> {
@@ -271,7 +277,7 @@ export const PanelClient = {
   },
 
   redeemPlaylistCode(code: string): Promise<PanelResponse> {
-    return signedPost('redeem-playlist-code', { code, device_name: CONFIG.XSOL.DEVICE_NAME });
+    return signedPost('redeem-playlist-code', { code, device_name: deviceName() });
   },
 
   webPlaylists(): Promise<PanelResponse> {

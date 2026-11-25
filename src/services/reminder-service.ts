@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { createLogger } from '../utils/logger';
 import { isSourceEnabled } from '../utils/playlist';
 import { isLunaAvailable, lunaRequest } from './luna';
+import { isTizen } from '../utils/platform';
 
 const log = createLogger('Reminder');
 
@@ -37,7 +38,7 @@ class ReminderServiceImpl {
   // Samsung Tizen has nothing to raise a reminder with, so the build under
   // Tizen/ ships without the feature and every entry point hides itself.
   get supported(): boolean {
-    return typeof window === 'undefined' || !('tizen' in window);
+    return !isTizen();
   }
 
   list(): Reminder[] {
