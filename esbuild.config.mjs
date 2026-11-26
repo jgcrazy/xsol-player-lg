@@ -59,6 +59,7 @@ cpSync('css', 'dist/css', { recursive: true });
 transformStylesheets('dist/css');
 cpSync('assets/icon80.png', 'dist/icon.png');
 cpSync('assets/icon130.png', 'dist/largeIcon.png');
+cpSync('assets/splash.png', 'dist/splash.png');
 cpSync('assets/group-icons', 'dist/assets/group-icons', { recursive: true });
 cpSync('assets/icons', 'dist/assets/icons', { recursive: true });
 
