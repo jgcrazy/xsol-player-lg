@@ -215,6 +215,11 @@ async function signedPost(endpoint: string, fields: PanelData): Promise<PanelRes
 }
 
 export const PanelClient = {
+  /** Panel clock minus this TV's clock, in seconds; 0 until the first answer. */
+  get clockOffsetSec(): number {
+    return clockOffsetSec;
+  },
+
   async syncClock(): Promise<void> {
     const response = await send('GET', `${CONFIG.XSOL.API_PREFIX}/time`, null, {});
     if (!clockSynced) throw new PanelError(response.status, 'clock_sync_failed');

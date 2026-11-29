@@ -47,8 +47,8 @@ describe('WatchProgressSync', () => {
     await WatchProgressSync.sync(ACCOUNT);
     expect(post).toHaveBeenCalledTimes(1);
     expect(post.mock.calls[0][0]).toEqual([
-      { item_type: 'vod', item_id: '10', position_sec: 600, duration_sec: 3600, meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' } },
-      { item_type: 'episode', item_id: '77', series_id: '5', position_sec: 600, duration_sec: 3600, meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' } },
+      { item_type: 'vod', item_id: '10', position_sec: 600, duration_sec: 3600, updated_at: 5_000, meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' } },
+      { item_type: 'episode', item_id: '77', series_id: '5', position_sec: 600, duration_sec: 3600, updated_at: 5_000, meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' } },
     ]);
 
     await WatchProgressSync.sync(ACCOUNT);
@@ -79,11 +79,21 @@ describe('WatchProgressSync', () => {
     await WatchProgressSync.sync(ACCOUNT);
     await WatchProgressSync.sync(ACCOUNT);
     expect(post.mock.calls[1][0]).toEqual([
-      { item_type: 'vod', item_id: '1', position_sec: 600, duration_sec: 3600, meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' } },
+      { item_type: 'vod', item_id: '1', position_sec: 600, duration_sec: 3600, updated_at: 5_000, meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' } },
     ]);
 
     await WatchProgressSync.sync(ACCOUNT);
     expect(post.mock.calls[2][0]).toEqual([]);
+  });
+
+  it('offers a seed bigger than one batch over several pulses, losing none', async () => {
+    WatchProgressSync.setEnabled(true);
+    for (let i = 0; i < 60; i++) StorageService.setResume(entry({ itemId: String(i) }));
+
+    await WatchProgressSync.sync(ACCOUNT); // first pulse: empty push, then the seed is filed
+    await WatchProgressSync.sync(ACCOUNT);
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post.mock.calls.map(call => (call[0] as unknown[]).length)).toEqual([0, 50, 10]);
   });
 
   it('merges the panel\'s set: newer wins, completed clears, and local extras survive', async () => {

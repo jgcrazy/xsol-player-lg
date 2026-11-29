@@ -26,12 +26,23 @@ let inFlight: Promise<void> | null = null;
 // Accounts whose positions saved before sync was on have been offered to the panel.
 let seeded: Record<string, true> = {};
 
+// Positions are stamped by this TV's clock; the panel decides "newer" by its own.
+function toServerSec(ms: number): number {
+  return Math.floor(ms / 1000) + PanelClient.clockOffsetSec;
+}
+
+function toLocalMs(sec: number): number {
+  return (sec - PanelClient.clockOffsetSec) * 1000;
+}
+
 function toItem(entry: ResumeEntry): Record<string, unknown> {
   const item: Record<string, unknown> = {
     item_type: entry.kind,
     item_id: entry.itemId,
     position_sec: Math.round(entry.position),
     duration_sec: Math.max(1, Math.round(entry.duration)),
+    // When it was watched, not when it arrived: a TV back from standby does not beat the phone.
+    updated_at: toServerSec(entry.updatedAt),
     // What another TV needs to draw the tile and rebuild the stream URL; never the URL itself.
     meta: { name: entry.name, poster: entry.poster, ext: entry.ext },
   };
@@ -47,7 +58,7 @@ function applyServerItem(accountId: string, item: ServerItem): void {
   const kind = item.item_type;
   const itemId = String(item.item_id);
   const local = StorageService.getResume(accountId, kind, itemId);
-  const remoteAt = Number(item.updated_at) * 1000;
+  const remoteAt = toLocalMs(Number(item.updated_at));
   if (local && local.updatedAt >= remoteAt) return;
   if (item.completed) {
     if (local) StorageService.clearResume(accountId, kind, itemId);
@@ -73,13 +84,15 @@ function applyServerItem(accountId: string, item: ServerItem): void {
 
 async function push(accountId: string): Promise<void> {
   const batch = pending;
-  const items: Record<string, unknown>[] = [];
+  // Only what this call carries is forgotten on success; the seed can hold more than one batch.
+  const keys: string[] = [];
   for (const key in batch) {
     if (!Object.prototype.hasOwnProperty.call(batch, key)) continue;
     // Positions on another source cannot be filed under this device's list on the panel.
-    if (batch[key].accountId === accountId) items.push(toItem(batch[key]));
+    if (batch[key].accountId === accountId) keys.push(key);
   }
-  const response = await PanelClient.watchProgress(items.slice(-MAX_BATCH));
+  const sent = keys.slice(-MAX_BATCH);
+  const response = await PanelClient.watchProgress(sent.map(key => toItem(batch[key])));
   if (response.status !== 200) return; // the batch stays pending for the next pulse
   const data = response.data;
   if (data.sync !== true) {
@@ -87,10 +100,10 @@ async function push(accountId: string): Promise<void> {
     return;
   }
   // A position saved while the request was out is newer than what went: keep it.
-  for (const key in batch) if (pending[key] === batch[key]) delete pending[key];
+  for (let i = 0; i < sent.length; i++) if (pending[sent[i]] === batch[sent[i]]) delete pending[sent[i]];
   const list = Array.isArray(data.items) ? data.items as ServerItem[] : [];
   for (let i = 0; i < list.length; i++) applyServerItem(accountId, list[i]);
-  log.debug('Synced', `sent=${items.length}`, `received=${list.length}`);
+  log.debug('Synced', `sent=${sent.length}`, `received=${list.length}`);
   if (!seeded[accountId]) {
     seeded[accountId] = true;
     seedFromStorage(accountId, list);

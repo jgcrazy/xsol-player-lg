@@ -1359,9 +1359,13 @@ class App {
   // (a code removed here left it orphaned): sign in with it once, so the panel's active
   // list - where "continue watching" is filed - is the one playing. Only the empty case:
   // replacing a partner code's account would start a trial and drop its lifetime access.
+  // The panel must confirm it holds nothing and still lets this TV in: a blocked or
+  // expired TV must not sign itself back in through a partner code.
   private adoptActiveAccount(): void {
     const account = this.activeXtreamAccount();
     if (!account || !account.xtream || !isPanelManaged(account)) return;
+    const panel = ActivationService.snapshot;
+    if (panel.status !== 'active' || panel.hasPlaylist) return;
     if (ActivationService.activePlaylistId !== '' || this.adoptedAccounts[account.id]) return;
     this.adoptedAccounts[account.id] = true;
     LoginService.adopt(account)
