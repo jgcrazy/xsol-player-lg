@@ -1348,19 +1348,21 @@ class App {
     PanelClient.heartbeat(this.watchingNow())
       .then((response) => {
         // The same pulse carries "continue watching" both ways, when the panel allows it.
-        WatchProgressSync.setEnabled(response.data.sync === true);
+        // A failed pulse says nothing about it: keep the pending positions for the next one.
+        if (response.status === 200 && typeof response.data.sync === 'boolean') WatchProgressSync.setEnabled(response.data.sync);
         return WatchProgressSync.sync(ActivationService.activePlaylistId);
       })
       .catch(err => log.debug('Heartbeat failed:', err));
   }
 
-  // The account in use came from the portal but the panel files this TV under another
-  // one (a code redeemed earlier, a list removed here): sign in with it once, so the
-  // panel's active list - where "continue watching" is filed - is the one playing.
+  // The account in use came from the portal but the panel files this TV under nothing
+  // (a code removed here left it orphaned): sign in with it once, so the panel's active
+  // list - where "continue watching" is filed - is the one playing. Only the empty case:
+  // replacing a partner code's account would start a trial and drop its lifetime access.
   private adoptActiveAccount(): void {
     const account = this.activeXtreamAccount();
     if (!account || !account.xtream || !isPanelManaged(account)) return;
-    if (ActivationService.activePlaylistId === account.id || this.adoptedAccounts[account.id]) return;
+    if (ActivationService.activePlaylistId !== '' || this.adoptedAccounts[account.id]) return;
     this.adoptedAccounts[account.id] = true;
     LoginService.adopt(account)
       .then((result) => {
@@ -1377,7 +1379,9 @@ class App {
   private watchingNow(): WatchingInfo | null {
     const current = this.viewStack[this.viewStack.length - 1];
     const playing = current === 'player' || this.player.isInLivePreview();
-    if (!playing || this.player.isVod()) return null;
+    if (!playing) return null;
+    const vod = this.player.getVod();
+    if (vod) return { type: vod.kind === 'episode' ? 'series' : 'movie', title: vod.title, streamId: vod.itemId };
     const channel = this.player.getCurrentChannel();
     return channel ? { type: 'live', title: channel.name } : null;
   }

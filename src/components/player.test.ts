@@ -1077,6 +1077,18 @@ describe('Player VOD mode', () => {
     expect(player.isVod()).toBe(true);
   });
 
+  it('saves the VOD position on suspend, so standby does not lose it', async () => {
+    const { StorageService } = await import('../services/storage-service');
+    const video = fakeVideo(3600);
+    player.init(video);
+    player.playVod(req());
+    video.currentTime = 900;
+    vi.mocked(StorageService.setResume).mockClear();
+    player.suspend();
+    expect(StorageService.setResume).toHaveBeenCalledWith(expect.objectContaining({ position: 900, duration: 3600 }));
+    expect(player.getVod()?.title).toBe('Movie One');
+  });
+
   it('is seekable while the OSD is up (finite duration)', () => {
     const video = fakeVideo(3600);
     player.init(video);

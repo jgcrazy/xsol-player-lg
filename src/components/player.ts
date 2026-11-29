@@ -364,6 +364,7 @@ export class Player {
 
   suspend(): void {
     this.startupWatchdog.stop();
+    if (this.vod) this.saveVodResume(); // the TV may never come back from standby
     if (!this.videoEl || !this.currentChannel) return;
     if (this.wasPlayingBeforeHide) return; // already suspended
     this.wasPlayingBeforeHide = !this.videoEl.paused;
@@ -584,6 +585,8 @@ export class Player {
   }
 
   isVod(): boolean { return this.vod !== null; }
+
+  getVod(): VodPlayback | null { return this.vod; }
 
   playVod(v: VodPlayback): void {
     if (this.liveSessionActive) this.rememberLiveAudio();
