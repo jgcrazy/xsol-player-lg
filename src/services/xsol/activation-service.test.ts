@@ -252,6 +252,19 @@ describe('ActivationService.refresh', () => {
     expect(ActivationService.snapshot.playlistName).toBe('N2');
   });
 
+  it('recognises the active playlist among the saved ones by account, however the URL is spelt', async () => {
+    // A sign-in on the TV writes the account one way, the portal another: same server, same user.
+    checkReply.data = active({
+      domain: 'http://host:8080/get.php?username=u1&password=p%261&output=m3u8', has_playlist: true,
+      web_playlists: [{ id: 9, name: 'N2', m3u_url: XTREAM }],
+    });
+
+    await ActivationService.refresh();
+
+    expect(StorageService.getPlaylists().map(item => item.id)).toEqual(['xsol-web-9']);
+    expect(ActivationService.activePlaylistId).toBe('xsol-web-9');
+  });
+
   it('follows a rename, a removal and an addition made on the portal', async () => {
     checkReply.data = active({
       web_playlists: [

@@ -34,8 +34,9 @@ import { Home, localized, type HomeChannel, type HomeData, type HomeSection } fr
 import { RecentlyWatchedService } from './services/recently-watched';
 import { createXtreamClient, isAccountExpired } from './services/xtream-client';
 import {
-  ActivationService, settleSingleAccess,
+  ActivationService, isPanelManaged, settleSingleAccess,
 } from './services/xsol/activation-service';
+import { LoginService } from './services/xsol/login-service';
 import { PlayerPresentation } from './components/player-presentation';
 import { PanelClient, type WatchingInfo } from './services/xsol/panel-client';
 import { WatchProgressSync } from './services/xsol/watch-progress-sync';
@@ -83,6 +84,7 @@ class App {
   private access!: Access;
   private home!: Home;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private adoptedAccounts: Record<string, true> = {};
   private homePresentation: PlayerPresentation | null = null;
   private homePreviewActive = false;
   private legendSignature = '';
@@ -1342,6 +1344,7 @@ class App {
   private sendHeartbeat(): void {
     // Only a registered device has anything to report; registering is the activation check's job.
     if (!StorageService.getDeviceLink().secret) return;
+    this.adoptActiveAccount();
     PanelClient.heartbeat(this.watchingNow())
       .then((response) => {
         // The same pulse carries "continue watching" both ways, when the panel allows it.
@@ -1349,6 +1352,25 @@ class App {
         return WatchProgressSync.sync(ActivationService.activePlaylistId);
       })
       .catch(err => log.debug('Heartbeat failed:', err));
+  }
+
+  // The account in use came from the portal but the panel files this TV under another
+  // one (a code redeemed earlier, a list removed here): sign in with it once, so the
+  // panel's active list - where "continue watching" is filed - is the one playing.
+  private adoptActiveAccount(): void {
+    const account = this.activeXtreamAccount();
+    if (!account || !account.xtream || !isPanelManaged(account)) return;
+    if (ActivationService.activePlaylistId === account.id || this.adoptedAccounts[account.id]) return;
+    this.adoptedAccounts[account.id] = true;
+    LoginService.adopt(account)
+      .then((result) => {
+        if (result.status !== 'done') {
+          log.warn('Account adopt refused', 'event=activation.adopt.refused', `status=${result.status}`);
+          return;
+        }
+        return ActivationService.refresh().then(() => undefined);
+      })
+      .catch(err => log.debug('Account adopt failed:', err));
   }
 
   // What the panel shows as "watching now"; null clears it.

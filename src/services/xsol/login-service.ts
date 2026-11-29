@@ -3,6 +3,7 @@ import { createLogger } from '../../utils/logger';
 import { createXtreamClient } from '../xtream-client';
 import { PanelClient, PanelError, type PanelResponse } from './panel-client';
 import { isServerOnlyUrl, playlistFromDomain } from './activation-service';
+import type { PlaylistEntry } from '../../types';
 
 const log = createLogger('Login');
 
@@ -115,6 +116,16 @@ async function bindAndSave(base: string, username: string, password: string): Pr
  * on its own at launch.
  */
 export const LoginService = {
+  /**
+   * Signs in with an account the portal delivered, when the TV uses it but the
+   * panel still files the device under another one (a code redeemed earlier, a
+   * list removed on the TV): "continue watching" is filed under the active account.
+   */
+  adopt(entry: PlaylistEntry): Promise<LoginResult> {
+    if (!entry.xtream) return Promise.resolve({ status: 'error', code: 'missing_fields' });
+    return bindAndSave(normalizeXtreamBaseUrl(entry.url), entry.xtream.username, entry.xtream.password).catch(failure);
+  },
+
   /**
    * One form: where to connect (a server URL, or the playlist code that stands
    * for one) plus the account. A code resolves to the URL registered for it on

@@ -69,6 +69,23 @@ describe('WatchProgressSync', () => {
     expect(post).toHaveBeenCalledTimes(3);
   });
 
+  it('offers the positions saved before sync was on, once, and only the titles the panel lacks', async () => {
+    WatchProgressSync.setEnabled(true);
+    StorageService.setResume(entry({ itemId: '1', position: 600 }));
+    StorageService.setResume(entry({ itemId: '2', position: 700 }));
+    StorageService.setResume(entry({ accountId: 'other-list', itemId: '3' }));
+    post.mockResolvedValueOnce({ status: 200, data: { success: true, sync: true, items: [serverItem({ item_id: '2', position_sec: 900 })] } });
+
+    await WatchProgressSync.sync(ACCOUNT);
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post.mock.calls[1][0]).toEqual([
+      { item_type: 'vod', item_id: '1', position_sec: 600, duration_sec: 3600, meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' } },
+    ]);
+
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post.mock.calls[2][0]).toEqual([]);
+  });
+
   it('merges the panel\'s set: newer wins, completed clears, and local extras survive', async () => {
     WatchProgressSync.setEnabled(true);
     StorageService.setResume(entry({ itemId: '1', position: 600, updatedAt: 7_000_000 }));

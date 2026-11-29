@@ -23,6 +23,8 @@ let enabled = false;
 // Positions saved since the last successful push, keyed `${kind}|${itemId}`; the last write wins.
 let pending: Record<string, ResumeEntry> = {};
 let inFlight: Promise<void> | null = null;
+// Accounts whose positions saved before sync was on have been offered to the panel.
+let seeded: Record<string, true> = {};
 
 function toItem(entry: ResumeEntry): Record<string, unknown> {
   const item: Record<string, unknown> = {
@@ -89,6 +91,22 @@ async function push(accountId: string): Promise<void> {
   const list = Array.isArray(data.items) ? data.items as ServerItem[] : [];
   for (let i = 0; i < list.length; i++) applyServerItem(accountId, list[i]);
   log.debug('Synced', `sent=${items.length}`, `received=${list.length}`);
+  if (!seeded[accountId]) {
+    seeded[accountId] = true;
+    seedFromStorage(accountId, list);
+  }
+}
+
+// Positions saved on this TV before the panel took them: offered once, only the titles
+// the panel does not know yet, so a newer position from another TV is never overwritten.
+function seedFromStorage(accountId: string, known: ServerItem[]): void {
+  const have: Record<string, true> = {};
+  for (let i = 0; i < known.length; i++) have[`${known[i].item_type}|${known[i].item_id}`] = true;
+  const local = StorageService.getResumeList(accountId);
+  for (let i = 0; i < local.length; i++) {
+    const key = `${local[i].kind}|${local[i].itemId}`;
+    if (!have[key] && !pending[key]) pending[key] = local[i];
+  }
 }
 
 /**
@@ -126,5 +144,6 @@ export const WatchProgressSync = {
     enabled = false;
     pending = {};
     inFlight = null;
+    seeded = {};
   },
 };

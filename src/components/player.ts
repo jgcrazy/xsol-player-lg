@@ -77,6 +77,7 @@ export class Player {
   // reset to Date.now() on every new catch-up session so the first checkpoint
   // fires CHECKPOINT_INTERVAL after tune-in, not immediately.
   private catchupCheckpointAt = 0;
+  private vodTrackAt = 0;
   // Position (seconds) saved from the video element before suspend() destroys it.
   // play() consumes this to restore the position on resume; -1 = not pending.
   private catchupSuspendPos = -1;
@@ -1283,6 +1284,12 @@ export class Player {
         this.catchupCheckpointAt = now;
         this.saveCatchupProgress();
       }
+    }
+    // Other TVs see a film's position while it plays, not only when it is stopped.
+    if (this.vod && !v.paused && Date.now() - this.vodTrackAt >= CONFIG.CATCHUP.CHECKPOINT_INTERVAL) {
+      this.vodTrackAt = Date.now();
+      const entry = this.vodResumeEntry(v.currentTime);
+      if (entry) WatchProgressSync.track(entry);
     }
     this.osd.refreshProgress();
   }

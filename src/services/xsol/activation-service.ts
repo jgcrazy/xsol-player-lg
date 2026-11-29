@@ -140,7 +140,7 @@ function sameSource(a: PlaylistEntry, b: PlaylistEntry): boolean {
 const PANEL_ID_PREFIX = 'xsol-';
 const WEB_PLAYLIST_ID_PREFIX = 'xsol-web-';
 
-function isPanelManaged(entry: PlaylistEntry): boolean {
+export function isPanelManaged(entry: PlaylistEntry): boolean {
   return typeof entry.id === 'string' && entry.id.indexOf(PANEL_ID_PREFIX) === 0;
 }
 
@@ -160,6 +160,9 @@ function panelSources(data: PanelData, stored: PlaylistEntry[]): PlaylistEntry[]
   const domain = text(data.domain);
   const saved = data.web_playlists;
   const result: PlaylistEntry[] = [];
+  // The active one is "saved" by account, not by spelling: a sign-in and the portal
+  // write the same account as different URLs, and that must not become two sources.
+  const active = domain && !isServerOnlyUrl(domain) ? playlistFromDomain(domain, '') : null;
   let activeIsSaved = false;
 
   if (Array.isArray(saved)) {
@@ -172,7 +175,7 @@ function panelSources(data: PanelData, stored: PlaylistEntry[]): PlaylistEntry[]
       if (!entry) continue;
       entry.id = WEB_PLAYLIST_ID_PREFIX + id;
       entry.name = text(item!.name) || defaultName(entry);
-      if (url === domain) activeIsSaved = true;
+      if (active && sameSource(entry, active)) activeIsSaved = true;
       result.push(entry);
     }
   } else if (!domain && data.has_playlist !== false) {
