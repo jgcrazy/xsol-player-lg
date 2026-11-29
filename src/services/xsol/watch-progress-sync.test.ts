@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ResumeEntry } from '../../types';
+import { StorageService } from '../storage-service';
+import { PanelClient } from './panel-client';
+import { WatchProgressSync } from './watch-progress-sync';
+
+const ACCOUNT = 'xsol-panel';
+
+function entry(over: Partial<ResumeEntry>): ResumeEntry {
+  return {
+    accountId: ACCOUNT, kind: 'vod', itemId: '10', name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv',
+    position: 600, duration: 3600, updatedAt: 5_000_000, ...over,
+  };
+}
+
+function serverItem(over: Record<string, unknown>): Record<string, unknown> {
+  return {
+    item_type: 'vod', item_id: '10', series_id: null, position_sec: 900, duration_sec: 3600,
+    meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' }, completed: false, updated_at: 6_000, ...over,
+  };
+}
+
+let post: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  localStorage.clear();
+  WatchProgressSync.resetForTests();
+  post = vi.fn(async () => ({ status: 200, data: { success: true, sync: true, items: [] } }));
+  vi.spyOn(PanelClient, 'watchProgress').mockImplementation(post as never);
+});
+
+describe('WatchProgressSync', () => {
+  it('sends nothing while the panel has not allowed it', async () => {
+    WatchProgressSync.track(entry({}));
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('sends only this list\'s positions, as the panel expects them, and forgets them once accepted', async () => {
+    WatchProgressSync.setEnabled(true);
+    WatchProgressSync.track(entry({ position: 100.4 }));
+    WatchProgressSync.track(entry({ position: 600 })); // same title again: last write wins
+    WatchProgressSync.track(entry({ kind: 'episode', itemId: '77', watchlistOwner: { kind: 'series', itemId: '5' } }));
+    WatchProgressSync.track(entry({ accountId: 'other-list', itemId: '99' }));
+
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][0]).toEqual([
+      { item_type: 'vod', item_id: '10', position_sec: 600, duration_sec: 3600, meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' } },
+      { item_type: 'episode', item_id: '77', series_id: '5', position_sec: 600, duration_sec: 3600, meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' } },
+    ]);
+
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post.mock.calls[1][0]).toEqual([]);
+  });
+
+  it('keeps the batch when the panel did not answer 200, and stops when it says sync is off', async () => {
+    WatchProgressSync.setEnabled(true);
+    WatchProgressSync.track(entry({}));
+    post.mockResolvedValueOnce({ status: 500, data: {} });
+    await WatchProgressSync.sync(ACCOUNT);
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post.mock.calls[1][0]).toHaveLength(1);
+
+    post.mockResolvedValueOnce({ status: 200, data: { success: true, sync: false, items: [] } });
+    await WatchProgressSync.sync(ACCOUNT);
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post).toHaveBeenCalledTimes(3);
+  });
+
+  it('merges the panel\'s set: newer wins, completed clears, and local extras survive', async () => {
+    WatchProgressSync.setEnabled(true);
+    StorageService.setResume(entry({ itemId: '1', position: 600, updatedAt: 7_000_000 }));
+    StorageService.setResume(entry({ itemId: '2', position: 600, updatedAt: 1_000_000, episodeQueue: [] }));
+    StorageService.setResume(entry({ itemId: '3', position: 600, updatedAt: 1_000_000 }));
+    post.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        success: true, sync: true,
+        items: [
+          serverItem({ item_id: '1', position_sec: 900 }),                    // older than local: ignored
+          serverItem({ item_id: '2', position_sec: 900 }),                    // newer: position moves, queue kept
+          serverItem({ item_id: '3', position_sec: 3500, completed: true }),  // finished elsewhere
+          serverItem({ item_id: '4', item_type: 'episode', series_id: '5', position_sec: 300 }), // new here
+          serverItem({ item_id: '6', meta: null }),                           // nothing to draw a tile from
+        ],
+      },
+    });
+
+    await WatchProgressSync.sync(ACCOUNT);
+
+    expect(StorageService.getResume(ACCOUNT, 'vod', '1')!.position).toBe(600);
+    expect(StorageService.getResume(ACCOUNT, 'vod', '2')).toMatchObject({ position: 900, updatedAt: 6_000_000, episodeQueue: [] });
+    expect(StorageService.getResume(ACCOUNT, 'vod', '3')).toBeNull();
+    expect(StorageService.getResume(ACCOUNT, 'episode', '4')).toMatchObject({
+      name: 'Filme exemplo', ext: 'mkv', position: 300, duration: 3600, watchlistOwner: { kind: 'series', itemId: '5' },
+    });
+    expect(StorageService.getResume(ACCOUNT, 'vod', '6')).toBeNull();
+  });
+});

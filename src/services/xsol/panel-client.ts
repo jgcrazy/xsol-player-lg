@@ -284,6 +284,11 @@ export const PanelClient = {
     return signedPost('device-web-playlists', {});
   },
 
+  /** Sends saved positions (may be none) and gets the account's whole "continue watching" set back. */
+  watchProgress(items: PanelData[]): Promise<PanelResponse> {
+    return signedPost('watch-progress', { items });
+  },
+
   /** Test seam: module state survives between cases otherwise. */
   resetForTests(): void {
     clockOffsetSec = 0;

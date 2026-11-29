@@ -7,6 +7,7 @@ import type {
   LivePlaybackSnapshot,
   LivePlaybackStatus,
   NumberEvent,
+  ResumeEntry,
   SubtitleTrackOption,
   VodPlayback,
   VodQueueItem,
@@ -23,6 +24,7 @@ import { dvrWindow, dvrState, type DvrWindow } from '../utils/dvr';
 import { PlaylistService } from '../services/playlist-service';
 import { EpgService } from '../services/epg-service';
 import { StorageService } from '../services/storage-service';
+import { WatchProgressSync } from '../services/xsol/watch-progress-sync';
 import { CONFIG } from '../config';
 import { StallWatchdog, type StallProbe, type StallRecovery } from '../utils/stall-watchdog';
 import { StartupWatchdog, type StartupFailure, type StartupProbe } from '../utils/startup-watchdog';
@@ -618,20 +620,26 @@ export class Player {
   }
 
   private saveVodResume(): void {
+    const entry = this.vodResumeEntry(this.pendingSeekTarget ?? (this.videoEl?.currentTime || 0));
+    if (!entry) return;
+    StorageService.setResume(entry);
+    WatchProgressSync.track(entry);
+  }
+
+  private vodResumeEntry(position: number): ResumeEntry | null {
     const v = this.vod;
     const el = this.videoEl;
-    if (!v || !el) return;
+    if (!v || !el) return null;
     const dur = Number.isFinite(el.duration) ? el.duration : 0;
-    if (dur <= 0) return; // metadata not loaded yet — currentTime is 0/unknown; don't clobber the stored point
-    StorageService.setResume({
+    if (dur <= 0) return null; // metadata not loaded yet — currentTime is 0/unknown; don't clobber the stored point
+    return {
       accountId: v.accountId, kind: v.kind, itemId: v.itemId,
       name: v.title, poster: v.poster, ext: extFromUrl(v.url),
-      position: this.pendingSeekTarget ?? (el.currentTime || 0),
-      duration: dur,
+      position, duration: dur,
       updatedAt: Date.now(),
       episodeQueue: v.episodeQueue,
       watchlistOwner: v.watchlistOwner,
-    });
+    };
   }
 
   private saveCatchupProgress(opts?: { completed?: boolean }): void {
@@ -752,6 +760,9 @@ export class Player {
   private onEnded(): void {
     if (this.vod) {
       const v = this.vod;
+      // Other TVs on the account drop the title too: a finished one is sent as position = duration.
+      const finished = this.vodResumeEntry(this.videoEl?.duration ?? 0);
+      if (finished) WatchProgressSync.track(finished);
       this.vod = null; // before stop(), so it doesn't re-save a resume point for a finished movie
       StorageService.clearResume(v.accountId, v.kind, v.itemId);
       if (v.kind === 'vod') {

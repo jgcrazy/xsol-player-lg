@@ -291,6 +291,16 @@ describe('PanelClient endpoints', () => {
     expect('watching_type' in plain.body).toBe(false);
   });
 
+  it('posts the saved positions as the signed body of /watch-progress', async () => {
+    const items = [{ item_type: 'vod', item_id: '10', position_sec: 600, duration_sec: 3600 }];
+    await PanelClient.watchProgress(items);
+
+    const [call] = panel.signedCalls();
+    expect(call.path).toBe(`${API}/watch-progress`);
+    expect(call.body.items).toEqual(items);
+    expect(panel.signatureIsValid(call)).toBe(true);
+  });
+
   it('binds an account and saves a playlist with the panel field names', async () => {
     await PanelClient.bindAccount({ username: 'u1', password: 'p1', serverHost: 'http://host', manual: true });
     await PanelClient.savePlaylist('http://host/a');

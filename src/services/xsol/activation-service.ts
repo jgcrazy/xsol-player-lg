@@ -399,6 +399,13 @@ export const ActivationService = {
     return current;
   },
 
+  /** The stored source the panel calls active: the one it files "continue watching" under. */
+  get activePlaylistId(): string {
+    const active = activeDomain ? playlistFromDomain(activeDomain, '') : null;
+    const match = active && StorageService.getPlaylists().filter(item => isPanelManaged(item) && sameSource(item, active))[0];
+    return match ? match.id : '';
+  },
+
   /** True while the panel has this device expired or blocked and enforces activation. */
   get locked(): boolean {
     const snapshot = this.snapshot;

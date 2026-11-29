@@ -38,6 +38,7 @@ import {
 } from './services/xsol/activation-service';
 import { PlayerPresentation } from './components/player-presentation';
 import { PanelClient, type WatchingInfo } from './services/xsol/panel-client';
+import { WatchProgressSync } from './services/xsol/watch-progress-sync';
 import { showToast } from './components/toast';
 import { showNumberEntry, hideNumberEntry } from './components/number-entry';
 import { ReminderService } from './services/reminder-service';
@@ -468,7 +469,7 @@ class App {
 
   private async flushUserData(reason: 'background' | 'exit'): Promise<boolean> {
     try {
-      await Promise.all([StorageService.flush(), flushCacheWrites()]);
+      await Promise.all([StorageService.flush(), flushCacheWrites(), this.pushWatchProgress()]);
       log.info(
         'User data flush completed',
         'event=persistence.user.flush.completed',
@@ -486,6 +487,14 @@ class App {
       );
       return false;
     }
+  }
+
+  // Bounded so a slow network never holds the exit; what did not go waits for the next pulse.
+  private pushWatchProgress(): Promise<void> {
+    return Promise.race([
+      WatchProgressSync.sync(ActivationService.activePlaylistId).catch(err => log.debug('Watch progress push failed:', err)),
+      new Promise<void>(resolve => setTimeout(resolve, 3000)),
+    ]);
   }
 
   private async exitApp(): Promise<void> {
@@ -1334,6 +1343,11 @@ class App {
     // Only a registered device has anything to report; registering is the activation check's job.
     if (!StorageService.getDeviceLink().secret) return;
     PanelClient.heartbeat(this.watchingNow())
+      .then((response) => {
+        // The same pulse carries "continue watching" both ways, when the panel allows it.
+        WatchProgressSync.setEnabled(response.data.sync === true);
+        return WatchProgressSync.sync(ActivationService.activePlaylistId);
+      })
       .catch(err => log.debug('Heartbeat failed:', err));
   }
 

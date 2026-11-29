@@ -1,0 +1,130 @@
+import { StorageService } from '../storage-service';
+import { createLogger } from '../../utils/logger';
+import type { ResumeEntry, ResumeKind } from '../../types';
+import { PanelClient } from './panel-client';
+
+const log = createLogger('WatchSync');
+
+// The panel takes at most 50 items per call; it answers with the account's whole set.
+const MAX_BATCH = 50;
+
+interface ServerItem {
+  item_type: ResumeKind;
+  item_id: string;
+  series_id: string | null;
+  position_sec: number;
+  duration_sec: number;
+  meta: { name?: unknown; poster?: unknown; ext?: unknown } | null;
+  completed: boolean;
+  updated_at: number;
+}
+
+let enabled = false;
+// Positions saved since the last successful push, keyed `${kind}|${itemId}`; the last write wins.
+let pending: Record<string, ResumeEntry> = {};
+let inFlight: Promise<void> | null = null;
+
+function toItem(entry: ResumeEntry): Record<string, unknown> {
+  const item: Record<string, unknown> = {
+    item_type: entry.kind,
+    item_id: entry.itemId,
+    position_sec: Math.round(entry.position),
+    duration_sec: Math.max(1, Math.round(entry.duration)),
+    // What another TV needs to draw the tile and rebuild the stream URL; never the URL itself.
+    meta: { name: entry.name, poster: entry.poster, ext: entry.ext },
+  };
+  if (entry.watchlistOwner) item.series_id = entry.watchlistOwner.itemId;
+  return item;
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function applyServerItem(accountId: string, item: ServerItem): void {
+  const kind = item.item_type;
+  const itemId = String(item.item_id);
+  const local = StorageService.getResume(accountId, kind, itemId);
+  const remoteAt = Number(item.updated_at) * 1000;
+  if (local && local.updatedAt >= remoteAt) return;
+  if (item.completed) {
+    if (local) StorageService.clearResume(accountId, kind, itemId);
+    return;
+  }
+  const meta = item.meta;
+  if (!local && !meta) return; // nothing to draw a tile from
+  const entry: ResumeEntry = {
+    accountId, kind, itemId,
+    name: text(meta?.name) || (local ? local.name : ''),
+    poster: text(meta?.poster) || (local ? local.poster : ''),
+    ext: text(meta?.ext) || (local ? local.ext : ''),
+    position: Number(item.position_sec) || 0,
+    duration: Number(item.duration_sec) || 0,
+    updatedAt: remoteAt,
+  };
+  if (!entry.name) return;
+  if (local?.episodeQueue) entry.episodeQueue = local.episodeQueue;
+  if (local?.watchlistOwner) entry.watchlistOwner = local.watchlistOwner;
+  else if (kind === 'episode' && item.series_id) entry.watchlistOwner = { kind: 'series', itemId: String(item.series_id) };
+  StorageService.setResume(entry);
+}
+
+async function push(accountId: string): Promise<void> {
+  const batch = pending;
+  const items: Record<string, unknown>[] = [];
+  for (const key in batch) {
+    if (!Object.prototype.hasOwnProperty.call(batch, key)) continue;
+    // Positions on another source cannot be filed under this device's list on the panel.
+    if (batch[key].accountId === accountId) items.push(toItem(batch[key]));
+  }
+  const response = await PanelClient.watchProgress(items.slice(-MAX_BATCH));
+  if (response.status !== 200) return; // the batch stays pending for the next pulse
+  const data = response.data;
+  if (data.sync !== true) {
+    WatchProgressSync.setEnabled(false);
+    return;
+  }
+  // A position saved while the request was out is newer than what went: keep it.
+  for (const key in batch) if (pending[key] === batch[key]) delete pending[key];
+  const list = Array.isArray(data.items) ? data.items as ServerItem[] : [];
+  for (let i = 0; i < list.length; i++) applyServerItem(accountId, list[i]);
+  log.debug('Synced', `sent=${items.length}`, `received=${list.length}`);
+}
+
+/**
+ * "Continue watching" shared across the customer's TVs through the panel
+ * (PLANO-CONTA-CLIENTE §5.5). The panel only accepts it for a device linked to a
+ * portal account with sync on; `sync` on every heartbeat says whether it does.
+ */
+export const WatchProgressSync = {
+  setEnabled(value: boolean): void {
+    enabled = value;
+    if (!value) pending = {};
+  },
+
+  /** A position the player just saved (or a title it just finished: position = duration). */
+  track(entry: ResumeEntry): void {
+    const key = `${entry.kind}|${entry.itemId}`;
+    delete pending[key];
+    const keys = Object.keys(pending);
+    if (keys.length >= MAX_BATCH) delete pending[keys[0]];
+    pending[key] = entry;
+  },
+
+  /** Pushes what changed and merges the panel's set into the stored positions of `accountId`. */
+  sync(accountId: string): Promise<void> {
+    if (!enabled || !accountId) return Promise.resolve();
+    if (inFlight) return inFlight;
+    inFlight = push(accountId).then(
+      () => { inFlight = null; },
+      (error) => { inFlight = null; throw error; },
+    );
+    return inFlight;
+  },
+
+  resetForTests(): void {
+    enabled = false;
+    pending = {};
+    inFlight = null;
+  },
+};
