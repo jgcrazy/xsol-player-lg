@@ -25,6 +25,9 @@ const CATEGORY_STRIDE = 52;
 const CATEGORY_VIEWPORT = 780;
 const GRID_SNAP_DELAY_MS = 95;
 const SEARCH_DEBOUNCE_MS = 250;
+// The list payload carries no synopsis, so the featured card has to ask for the
+// focused title's own info: only after the cursor settles, like search.
+const FEATURE_PLOT_DEBOUNCE_MS = 250;
 const NEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Sidebar entries that are not provider categories. */
@@ -84,6 +87,8 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
   private gridList: I[] = [];
   private sideCache: SideCategory[] | null = null;
   private featured: I | null = null;
+  private featuredPlot = '';
+  private plotTimer: ReturnType<typeof setTimeout> | null = null;
   private loadingCategory = false;
   private loaded = false;
   // What the browse data in memory was loaded for, and when: reopening the
@@ -193,6 +198,8 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
   protected abstract itemPoster(item: I): string;
   protected abstract itemCategoryId(item: I): string;
   protected abstract itemMeta(item: I): CatalogItemMeta;
+  /** Synopsis of one title, from its own info call. '' when the provider has none. */
+  protected abstract itemPlot(item: I, signal: AbortSignal): Promise<string>;
   protected abstract openDetail(item: I, fromFavorites?: boolean): Promise<void>;
   protected abstract renderDetail(restoreFocus?: boolean): void;
   protected abstract clearDetail(): void;                 // drop detail state on deep-link back
@@ -265,6 +272,8 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
     this.onRequestSessionReset();
     if (this.searchTimer !== null) clearTimeout(this.searchTimer);
     this.searchTimer = null;
+    if (this.plotTimer !== null) clearTimeout(this.plotTimer);
+    this.plotTimer = null;
   }
 
   private warmKeyFor(account: PlaylistEntry): string {
@@ -316,7 +325,7 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
     this.counts = {};
     this.query = '';
     this.gridList = [];
-    this.featured = null;
+    this.setFeatured(null);
     this.loaded = false;
     this.warmKey = '';
     this.loadingCategory = false;
@@ -652,7 +661,7 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
     this.gridList = sortable ? this.sorted(list) : list.slice();
     if (dropId) this.gridFocusIndex = Math.min(this.gridFocusIndex, this.gridList.length - 1);
     this.gridFocusIndex = Math.max(0, Math.min(this.gridFocusIndex, this.gridList.length - 1));
-    this.featured = this.gridList[this.gridFocusIndex] ?? null;
+    this.setFeatured(this.gridList[this.gridFocusIndex] ?? null);
   }
 
   private searchPool(): I[] {
@@ -720,9 +729,43 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
     this.gridFocusIndex = parseInt(cell.dataset.gridIndex, 10);
     const item = this.gridList[this.gridFocusIndex] ?? null;
     if (item === this.featured) return;
+    this.setFeatured(item);
+    this.repaintFeature();
+  }
+
+  // Every place the featured title changes: the synopsis of the previous one has
+  // to go with it, and the new one's is asked for once the cursor settles.
+  private setFeatured(item: I | null): void {
     this.featured = item;
+    this.featuredPlot = '';
+    if (this.plotTimer !== null) clearTimeout(this.plotTimer);
+    this.plotTimer = null;
+    if (!item) return;
+    this.plotTimer = setTimeout(() => {
+      this.plotTimer = null;
+      void this.loadFeaturePlot(item);
+    }, FEATURE_PLOT_DEBOUNCE_MS);
+  }
+
+  private repaintFeature(): void {
     const slot = this.container.querySelector<HTMLElement>('.catalog-feature-slot');
     if (slot) morph(slot, this.featureCard());
+  }
+
+  private async loadFeaturePlot(item: I): Promise<void> {
+    const signal = this.requestSignal;
+    if (!signal) return;
+    let plot = '';
+    try {
+      plot = await this.itemPlot(item, signal);
+    } catch {
+      // A missing synopsis is not worth a toast: the card just stays without one.
+      return;
+    }
+    // The answer can land after the cursor has moved on.
+    if (this.featured !== item || plot === '') return;
+    this.featuredPlot = plot;
+    this.repaintFeature();
   }
 
   private zoneOf(el: HTMLElement | null): 'home' | 'search' | 'category' | 'feature' | 'sort' | 'grid' | null {
@@ -938,6 +981,7 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
             ${rating && meta.year > 0 ? html`<span class="catalog-feature-sep">·</span>` : ''}
             ${meta.year > 0 ? html`<span class="catalog-feature-year">${String(meta.year)}</span>` : ''}
           </div>
+          ${this.featuredPlot ? html`<p class="catalog-feature-plot">${this.featuredPlot}</p>` : ''}
         </div>
         <div class="catalog-feature-actions" data-nav-container>
           <button class="catalog-pill catalog-pill-primary" data-focusable data-key="watch" data-catalog-action="watch">

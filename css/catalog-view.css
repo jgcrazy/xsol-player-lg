@@ -290,6 +290,19 @@
 .catalog-feature-rating { display: flex; align-items: center; gap: 3px; font-weight: 700; color: #e8b65f; }
 .catalog-feature-sep { color: #5a534c; }
 .catalog-feature-year { font-weight: 600; color: #bdb4a7; }
+/* Synopsis: the free band between the meta row and the action pills, which sit at
+   bottom 26 of a 380px card. Three lines at most - a long plot must never reach
+   them, and the head is clipped by the card either way. */
+.catalog-feature-plot {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #bdb4a7;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .catalog-star { display: inline-flex; width: 0.9em; height: 0.9em; }
 .catalog-star svg { width: 100%; height: 100%; fill: currentColor; }
 

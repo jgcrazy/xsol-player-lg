@@ -67,6 +67,11 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
   protected itemMeta(s: SeriesItem): CatalogItemMeta {
     return { rating: s.rating, year: s.year ?? 0, addedAt: s.addedAt ?? 0 };
   }
+  protected async itemPlot(s: SeriesItem, signal: AbortSignal): Promise<string> {
+    if (!this.account) return '';
+    const info = await loadSeriesInfo(this.account, s.seriesId, signal);
+    return info?.plot ?? '';
+  }
   protected itemId(s: SeriesItem): string { return s.seriesId; }
   protected itemName(s: SeriesItem): string { return s.name; }
   protected itemPoster(s: SeriesItem): string { return s.poster; }

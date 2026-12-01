@@ -44,6 +44,11 @@ export class Movies extends CatalogView<VodCategory, VodItem> {
   protected itemMeta(v: VodItem): CatalogItemMeta {
     return { rating: v.rating, year: v.year ?? 0, addedAt: v.addedAt ?? 0 };
   }
+  protected async itemPlot(v: VodItem, signal: AbortSignal): Promise<string> {
+    if (!this.account) return '';
+    const info = await loadVodInfo(this.account, v.streamId, signal);
+    return info?.plot ?? '';
+  }
   protected itemId(v: VodItem): string { return v.streamId; }
   protected itemName(v: VodItem): string { return v.name; }
   protected itemPoster(v: VodItem): string { return v.poster; }

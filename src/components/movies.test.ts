@@ -149,6 +149,50 @@ describe('Movies browse', () => {
     expect(feature().querySelector('.catalog-feature-year')).toBeNull();
   });
 
+  it('shows the focused title synopsis on the featured card, never a stale one', async () => {
+    vi.useFakeTimers();
+    try {
+      catalogMock.loadVodInfo.mockImplementation((_a: unknown, id: string) => Promise.resolve(
+        id === '10' ? { plot: 'Plot of one' } : { plot: 'Plot of two' },
+      ));
+      await openWith([{ id: '1', name: 'Cat A' }], [vod('10', 'Movie One'), vod('11', 'Movie Two')]);
+      const plot = () => container.querySelector('.catalog-feature-plot')?.textContent;
+
+      // Nothing is asked for while the cursor is still moving.
+      expect(plot()).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(plot()).toBe('Plot of one');
+
+      // Moving on drops the previous synopsis at once and brings the new one.
+      hover('.catalog-tile[data-item-id="11"]');
+      expect(plot()).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(plot()).toBe('Plot of two');
+
+      // An answer that lands after the cursor moved on is dropped, not painted.
+      let release = (_p: { plot: string }) => {};
+      catalogMock.loadVodInfo.mockImplementationOnce(
+        () => new Promise((resolve) => { release = resolve; }),
+      );
+      hover('.catalog-tile[data-item-id="10"]');
+      await vi.advanceTimersByTimeAsync(300);
+      hover('.catalog-tile[data-item-id="11"]');
+      release({ plot: 'Plot of one' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(plot()).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(plot()).toBe('Plot of two');
+
+      // A title the provider has no synopsis for just shows none.
+      catalogMock.loadVodInfo.mockResolvedValue({ plot: '' });
+      hover('.catalog-tile[data-item-id="10"]');
+      await vi.advanceTimersByTimeAsync(300);
+      expect(plot()).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the year above a poster only when the provider sent one', async () => {
     await openWith([{ id: '1', name: 'Cat A' }], [{ ...vod('10', 'Movie One'), year: 2017 }, vod('11', 'Movie Two')]);
     const years = Array.from(container.querySelectorAll('.catalog-tile-year')).map((y) => y.textContent?.trim());
