@@ -265,6 +265,16 @@ describe('ActivationService.refresh', () => {
     expect(ActivationService.activePlaylistId).toBe('xsol-web-9');
   });
 
+  it('falls back to the selected web playlist when the panel sends no domain', async () => {
+    // Web-playlist setup leaves custom_domain empty on the panel, so `domain` is blank.
+    // Sync must still resolve the active id, or "continue watching" never files or pushes.
+    checkReply.data = active({ web_playlists: [{ id: 9, name: 'N2', m3u_url: XTREAM }] });
+    await ActivationService.refresh();
+    StorageService.setSelectedXtreamAccountId('xsol-web-9');
+
+    expect(ActivationService.activePlaylistId).toBe('xsol-web-9');
+  });
+
   it('follows a rename, a removal and an addition made on the portal', async () => {
     checkReply.data = active({
       web_playlists: [

@@ -406,7 +406,16 @@ export const ActivationService = {
   get activePlaylistId(): string {
     const active = activeDomain ? playlistFromDomain(activeDomain, '') : null;
     const match = active && StorageService.getPlaylists().filter(item => isPanelManaged(item) && sameSource(item, active))[0];
-    return match ? match.id : '';
+    if (match) return match.id;
+    // Device set up through web playlists leaves the panel's custom_domain empty, so the
+    // domain match above yields nothing — fall back to the selected panel-managed playlist,
+    // the id the catalog and player already file resume under, so sync can still run.
+    const selectedId = StorageService.getSelectedXtreamAccountId();
+    if (selectedId) {
+      const selected = StorageService.getPlaylists().find(item => item.id === selectedId && isPanelManaged(item));
+      if (selected) return selected.id;
+    }
+    return '';
   },
 
   /** True while the panel has this device expired or blocked and enforces activation. */
