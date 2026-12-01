@@ -203,6 +203,8 @@ export const EN_MESSAGES = {
   'prefs.autoRefresh': 'Automatic refresh',
   'prefs.enabled': 'Enabled',
   'prefs.disabled': 'Disabled',
+  'prefs.cloudLinked': 'On · account linked',
+  'prefs.cloudWaiting': 'On · waiting for account link',
   'prefs.on': 'On',
   'prefs.off': 'Off',
   'prefs.playbackHint': 'Autoplay, preview and channel keys',

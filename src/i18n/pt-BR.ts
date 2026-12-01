@@ -200,6 +200,8 @@ export const PT_BR_MESSAGES = {
   'prefs.autoRefresh': 'Atualização automática',
   'prefs.enabled': 'Ativada',
   'prefs.disabled': 'Desativada',
+  'prefs.cloudLinked': 'Ativada · conta vinculada',
+  'prefs.cloudWaiting': 'Ativada · aguardando vínculo da conta',
   'prefs.on': 'Ligado',
   'prefs.off': 'Desligado',
   'prefs.playbackHint': 'Reprodução automática, prévia e teclas de canal',

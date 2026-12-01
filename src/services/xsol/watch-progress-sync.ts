@@ -133,6 +133,11 @@ export const WatchProgressSync = {
     if (!value) pending = {};
   },
 
+  /** True once the panel's heartbeat confirmed this device syncs (account linked). */
+  isEnabled(): boolean {
+    return enabled;
+  },
+
   /** A position the player just saved (or a title it just finished: position = duration). */
   track(entry: ResumeEntry): void {
     const key = `${entry.kind}|${entry.itemId}`;

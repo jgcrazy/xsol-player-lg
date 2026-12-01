@@ -490,7 +490,12 @@ export class Preferences {
             id: 'cloud',
             icon: CLOUD_ICON,
             title: 'prefs.cloudSync',
-            subtitle: () => t(StorageService.getCloudSync() ? 'prefs.enabled' : 'prefs.disabled'),
+            subtitle: () => {
+              // The switch is the user's wish; whether sync actually runs is the
+              // panel's call (heartbeat `sync`: device linked to a portal account).
+              if (!StorageService.getCloudSync()) return t('prefs.disabled');
+              return t(WatchProgressSync.isEnabled() ? 'prefs.cloudLinked' : 'prefs.cloudWaiting');
+            },
             on: () => StorageService.getCloudSync(),
             run: () => this.toggleCloudSync(),
           },
