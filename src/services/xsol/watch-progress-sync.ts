@@ -130,7 +130,9 @@ function seedFromStorage(accountId: string, known: ServerItem[]): void {
 export const WatchProgressSync = {
   setEnabled(value: boolean): void {
     enabled = value;
-    if (!value) pending = {};
+    // Unsent positions survive a sync-off (owner's call, 2026-12-01, matching the
+    // Roku app): they upload on the next pulse after sync returns. Safe to keep -
+    // the queue is capped at MAX_BATCH and push() only sends the active account's.
   },
 
   /** True once the panel's heartbeat confirmed this device syncs (account linked). */

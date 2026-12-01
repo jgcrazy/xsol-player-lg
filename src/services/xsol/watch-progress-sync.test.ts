@@ -69,6 +69,20 @@ describe('WatchProgressSync', () => {
     expect(post).toHaveBeenCalledTimes(3);
   });
 
+  it('keeps unsent positions across a sync-off and uploads them once sync returns', async () => {
+    WatchProgressSync.setEnabled(true);
+    WatchProgressSync.track(entry({}));
+    WatchProgressSync.setEnabled(false); // the cloud switch, or the panel pausing sync
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post).not.toHaveBeenCalled();
+
+    WatchProgressSync.setEnabled(true);
+    await WatchProgressSync.sync(ACCOUNT);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][0]).toHaveLength(1);
+    expect(post.mock.calls[0][0][0]).toMatchObject({ item_type: 'vod', item_id: '10' });
+  });
+
   it('offers the positions saved before sync was on, once, and only the titles the panel lacks', async () => {
     WatchProgressSync.setEnabled(true);
     StorageService.setResume(entry({ itemId: '1', position: 600 }));
