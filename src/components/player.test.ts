@@ -1077,6 +1077,18 @@ describe('Player VOD mode', () => {
     expect(player.isVod()).toBe(true);
   });
 
+  it('seeks with the rewind and fast-forward keys', () => {
+    const video = fakeVideo(3600);
+    player.init(video);
+    player.playVod(req({ resumeSecs: 900 }));
+    video.dispatchEvent(new Event('loadedmetadata'));
+    player.handleAction('fast_forward');
+    expect(video.currentTime).toBe(930);
+    player.handleAction('rewind');
+    player.handleAction('rewind');
+    expect(video.currentTime).toBe(870);
+  });
+
   it('saves the VOD position on suspend, so standby does not lose it', async () => {
     const { StorageService } = await import('../services/storage-service');
     const video = fakeVideo(3600);

@@ -698,9 +698,11 @@ export class Player {
         else this.osd.toggle();
         break;
       case 'left':
+      case 'rewind':
         this.seekBy(-CONFIG.PLAYER.SEEK_STEP);
         break;
       case 'right':
+      case 'fast_forward':
         this.seekBy(CONFIG.PLAYER.SEEK_STEP);
         break;
       case 'play':
