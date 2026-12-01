@@ -372,6 +372,9 @@
 }
 
 .catalog-head { flex: 0 0 auto; margin-top: 26px; display: flex; align-items: center; gap: 18px; }
+/* No featured card above it: the header starts at the top of the column, level with
+   the side column's first pill, and .catalog-grid (flex: 1) takes the 380px freed. */
+.catalog-main.is-no-hero .catalog-head { margin-top: 0; }
 .catalog-head-name {
   margin: 0;
   min-width: 0;

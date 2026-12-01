@@ -34,6 +34,7 @@ vi.mock('../services/storage-service', () => ({ StorageService: storageMock }));
 vi.mock('./toast', () => ({ showToast: toastMock.showToast }));
 
 import { Movies } from './movies';
+import { HERO_ENABLED } from './catalog-view';
 import { VirtualGrid } from '../utils/virtual-grid';
 
 const account: PlaylistEntry = {
@@ -100,7 +101,7 @@ describe('Movies browse', () => {
     expect(catalogMock.loadVodStreams).toHaveBeenCalledTimes(1);
     // Focus starts on the first poster, which is also the featured title.
     expect(focused()?.dataset.itemId).toBe('10');
-    expect(featuredTitle()).toBe('Movie One');
+    if (HERO_ENABLED) expect(featuredTitle()).toBe('Movie One');
   });
 
   it('shows a section it already loaded again without fetching it again', async () => {
@@ -130,7 +131,7 @@ describe('Movies browse', () => {
     expect(catalogMock.loadVodCategories).toHaveBeenCalledTimes(3);
   });
 
-  it('follows the focused poster with the featured card: title, rating, year, poster', async () => {
+  it.skipIf(!HERO_ENABLED)('follows the focused poster with the featured card: title, rating, year, poster', async () => {
     await openWith([{ id: '1', name: 'Cat A' }], [
       { ...vod('10', 'Movie One'), poster: 'http://host/p1.jpg', rating: '6.24', year: 2017 },
       { ...vod('11', 'Movie Two'), poster: 'http://host/p2.jpg' },
@@ -149,7 +150,7 @@ describe('Movies browse', () => {
     expect(feature().querySelector('.catalog-feature-year')).toBeNull();
   });
 
-  it('shows the focused title synopsis on the featured card, never a stale one', async () => {
+  it.skipIf(!HERO_ENABLED)('shows the focused title synopsis on the featured card, never a stale one', async () => {
     vi.useFakeTimers();
     try {
       catalogMock.loadVodInfo.mockImplementation((_a: unknown, id: string) => Promise.resolve(
@@ -193,6 +194,23 @@ describe('Movies browse', () => {
     }
   });
 
+  it.skipIf(HERO_ENABLED)('shows no featured card, and asks for no synopsis for one', async () => {
+    vi.useFakeTimers();
+    try {
+      catalogMock.loadVodInfo.mockResolvedValue({ plot: 'Plot of one' });
+      await openWith([{ id: '1', name: 'Cat A' }], [vod('10', 'Movie One'), vod('11', 'Movie Two')]);
+      hover('.catalog-tile[data-item-id="11"]');
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(container.querySelector('.catalog-feature')).toBeNull();
+      expect(container.querySelector('.catalog-main.is-no-hero')).not.toBeNull();
+      expect(catalogMock.loadVodInfo).not.toHaveBeenCalled();
+      expect(names()).toEqual(['Movie One', 'Movie Two']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the year above a poster only when the provider sent one', async () => {
     await openWith([{ id: '1', name: 'Cat A' }], [{ ...vod('10', 'Movie One'), year: 2017 }, vod('11', 'Movie Two')]);
     const years = Array.from(container.querySelectorAll('.catalog-tile-year')).map((y) => y.textContent?.trim());
@@ -211,13 +229,15 @@ describe('Movies browse', () => {
     // The provider category was not fetched: Continue comes from the TV itself.
     expect(catalogMock.loadVodStreams).not.toHaveBeenCalled();
 
-    // Watch goes straight back to where it stopped.
-    storageMock.getResume.mockReturnValue({ position: 100 } as never);
-    hover('[data-catalog-action="watch"]');
-    view.handleAction('select');
-    expect(handlers.onPlayVod).toHaveBeenCalledWith(expect.objectContaining({
-      itemId: '77', resumeSecs: 100, url: 'http://host:8080/movie/u/p/77.mkv',
-    }));
+    // Watch on the card goes straight back to where it stopped.
+    if (HERO_ENABLED) {
+      storageMock.getResume.mockReturnValue({ position: 100 } as never);
+      hover('[data-catalog-action="watch"]');
+      view.handleAction('select');
+      expect(handlers.onPlayVod).toHaveBeenCalledWith(expect.objectContaining({
+        itemId: '77', resumeSecs: 100, url: 'http://host:8080/movie/u/p/77.mkv',
+      }));
+    }
   });
 
   it('lists Favorites from stored snapshots and queues the ones after the movie opened there', async () => {
@@ -389,7 +409,7 @@ describe('Movies browse', () => {
     expect(container.querySelector('.catalog-head-new')?.textContent).toBe('+1 new');
   });
 
-  it('favorites the featured movie from the card and shows it as a category', async () => {
+  it.skipIf(!HERO_ENABLED)('favorites the featured movie from the card and shows it as a category', async () => {
     const { view } = await openWith();
     hover('[data-catalog-action="favorite"]');
 
@@ -419,6 +439,7 @@ describe('Movies browse', () => {
     // Back lands on the poster it came from.
     expect(focused()?.dataset.itemId).toBe('10');
 
+    if (!HERO_ENABLED) return; // Details and Watch live on the card only.
     hover('[data-catalog-action="details"]');
     view.handleAction('select');
     await flush();
@@ -455,15 +476,25 @@ describe('Movies browse', () => {
     expect(handlers.onRevealTabBar).toHaveBeenCalledTimes(1);
 
     view.handleAction('right');
-    expect(zone()).toBe('watch');
-    view.handleAction('right');
-    expect(zone()).toBe('details');
-    view.handleAction('down');
-    expect(zone()).toBe('item:10');
-    view.handleAction('up');
-    expect(zone()).toBe('watch');
-    view.handleAction('up');
-    expect(handlers.onRevealTabBar).toHaveBeenCalledTimes(2);
+    if (HERO_ENABLED) {
+      expect(zone()).toBe('watch');
+      view.handleAction('right');
+      expect(zone()).toBe('details');
+      view.handleAction('down');
+      expect(zone()).toBe('item:10');
+      view.handleAction('up');
+      expect(zone()).toBe('watch');
+      view.handleAction('up');
+      expect(handlers.onRevealTabBar).toHaveBeenCalledTimes(2);
+    } else {
+      // No card in between: right off the side column lands on the grid, up from
+      // the first row goes to the sort button, and its left goes back to the side.
+      expect(zone()).toBe('item:10');
+      view.handleAction('up');
+      expect(zone()).toBe('sort');
+      view.handleAction('left');
+      expect(focused()?.dataset.categoryId).toBe('1');
+    }
 
     // The sort button sits above the last column.
     hover('.catalog-tile[data-item-id="14"]');
@@ -536,7 +567,8 @@ describe('Movies browse', () => {
   it('escapes names coming from the provider', async () => {
     await openWith([{ id: '1', name: '<img src=x onerror=1>' }], [vod('10', '<b>Movie</b>')]);
     expect(container.querySelector('.catalog-side img, .catalog-grid b, .catalog-feature b')).toBeNull();
-    expect(featuredTitle()).toBe('<b>Movie</b>');
+    if (HERO_ENABLED) expect(featuredTitle()).toBe('<b>Movie</b>');
+    else expect(container.querySelector('.catalog-tile-name')?.textContent).toBe('<b>Movie</b>');
   });
 
   it('explains an empty Favorites or Continue watching instead of hiding them', async () => {

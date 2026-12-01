@@ -29,6 +29,9 @@ const SEARCH_DEBOUNCE_MS = 250;
 // focused title's own info: only after the cursor settles, like search.
 const FEATURE_PLOT_DEBOUNCE_MS = 250;
 const NEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+// Owner call 2026-12-01: hero removed from the catalog; flip to restore.
+// Typed, not inferred, so flipping it needs no other edit.
+export const HERO_ENABLED: boolean = false;
 
 /** Sidebar entries that are not provider categories. */
 export const CONTINUE_CATEGORY_ID = '~continue';
@@ -534,7 +537,8 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
     const id = this.nav.focused?.dataset.itemId;
     const item = id !== undefined ? this.findItem(id) : undefined;
     if (item) this.toggleFavoriteOf(item, () => this.focusGrid());
-    else this.toggleFeaturedFavorite();
+    // No card on screen: green off the grid would favorite a title nobody can see.
+    else if (HERO_ENABLED) this.toggleFeaturedFavorite();
   }
 
   private cycleSort(): void {
@@ -740,7 +744,8 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
     this.featuredPlot = '';
     if (this.plotTimer !== null) clearTimeout(this.plotTimer);
     this.plotTimer = null;
-    if (!item) return;
+    // No hero, nobody to show a synopsis to: the per-title info call never fires.
+    if (!item || !HERO_ENABLED) return;
     this.plotTimer = setTimeout(() => {
       this.plotTimer = null;
       void this.loadFeaturePlot(item);
@@ -879,7 +884,9 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
       return;
     }
     if (zone === 'sort') {
-      if (direction === 'up' || direction === 'left') { if (!this.focusFeature()) this.handlers.onRevealTabBar(); }
+      // Without the card between them, the side column is the sort button's left neighbor.
+      if (direction === 'left' && !HERO_ENABLED) this.focusSide();
+      else if (direction === 'up' || direction === 'left') { if (!this.focusFeature()) this.handlers.onRevealTabBar(); }
       else if (direction === 'down') this.focusGrid();
       return;
     }
@@ -900,8 +907,9 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
         this.focusSide();
       } else if (direction === 'up') {
         const columns = this.gridVirtualizer.getColumnCount(width);
+        // With the card gone the header row is what sits above the whole first row.
         const lastColumn = this.gridFocusIndex % columns === columns - 1;
-        if (lastColumn && this.focusBy('[data-catalog-action="sort"]')) return;
+        if ((lastColumn || !HERO_ENABLED) && this.focusBy('[data-catalog-action="sort"]')) return;
         if (!this.focusFeature()) this.handlers.onRevealTabBar();
       }
       return;
@@ -1074,8 +1082,10 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
             </div>
           </div>
         </aside>
-        <div class="catalog-main">
-          <div class="catalog-feature-slot" data-key="feature-slot">${this.featureCard()}</div>
+        <div class="catalog-main ${HERO_ENABLED ? '' : 'is-no-hero'}">
+          ${HERO_ENABLED
+            ? html`<div class="catalog-feature-slot" data-key="feature-slot">${this.featureCard()}</div>`
+            : ''}
           <header class="catalog-head" data-key="head">
             <h2 class="catalog-head-name">${this.activeCategoryName()}</h2>
             <span class="catalog-head-count">${skeleton ? '' : tp('catalog.titleCount', items.length)}</span>

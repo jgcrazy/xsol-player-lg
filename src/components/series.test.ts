@@ -34,6 +34,7 @@ vi.mock('../services/storage-service', () => ({ StorageService: storageMock }));
 vi.mock('./toast', () => ({ showToast: toastMock.showToast }));
 
 import { Series } from './series';
+import { HERO_ENABLED } from './catalog-view';
 
 const account: PlaylistEntry = {
   id: 'x1', name: 'X', url: 'http://host:8080', source: 'xtream', xtream: { username: 'u', password: 'p' },
@@ -80,12 +81,12 @@ describe('Series browse', () => {
       .toEqual(['Continue Watching', 'Favorites', 'Cat A', 'Cat B']);
     expect(row('1').classList.contains('is-active')).toBe(true);
     expect(names()).toEqual(['Series One']);
-    expect(container.querySelector('.catalog-feature-title')?.textContent).toBe('Series One');
+    if (HERO_ENABLED) expect(container.querySelector('.catalog-feature-title')?.textContent).toBe('Series One');
     expect(container.querySelector<HTMLInputElement>('.catalog-search-input')?.placeholder)
       .toBe('Search series or categories…');
   });
 
-  it('follows the focused poster with the featured card', async () => {
+  it.skipIf(!HERO_ENABLED)('follows the focused poster with the featured card', async () => {
     const s1 = { ...series('s1', 'Series One'), poster: 'http://host/a1.jpg', rating: '8.44', year: 2019 };
     const s2 = { ...series('s2', 'Series Two'), poster: 'http://host/a2.jpg' };
     await openWith([{ id: '1', name: 'Cat A' }], [s1, s2]);
@@ -114,6 +115,7 @@ describe('Series browse', () => {
       url: 'http://host:8080/series/u/p/e1.mkv',
     }));
     // Watch on the card does the same; an episode cannot be favorited as a series.
+    if (!HERO_ENABLED) return;
     handlers.onPlayVod.mockClear();
     hover('[data-catalog-action="watch"]');
     view.handleAction('select');
@@ -141,7 +143,7 @@ describe('Series browse', () => {
     expect(container.querySelector('.series-detail')?.textContent).toContain('Saved Series');
   });
 
-  it('favorites the featured series from the card', async () => {
+  it.skipIf(!HERO_ENABLED)('favorites the featured series from the card', async () => {
     const { view } = await openWith();
     hover('[data-catalog-action="favorite"]');
     view.handleAction('select');
@@ -173,6 +175,7 @@ describe('Series browse', () => {
     expect(handlers.onBack).not.toHaveBeenCalled();
 
     // A series has episodes to choose from, so Watch leads to them.
+    if (!HERO_ENABLED) return;
     hover('[data-catalog-action="watch"]');
     view.handleAction('select');
     await flush();

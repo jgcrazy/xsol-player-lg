@@ -331,10 +331,10 @@ test('categories sit at the side, and the search finds movies in every category'
   const gridBox = (await page.locator('#view-movies .catalog-grid').boundingBox())!;
   expect(sideBox.x + sideBox.width).toBeLessThanOrEqual(gridBox.x);
 
-  // The featured card shows the focused poster, with the year read from its title.
-  await expect(page.locator('#view-movies .catalog-feature-title')).toHaveText('Alpha (2017)');
-  await expect(page.locator('#view-movies .catalog-feature-year')).toHaveText('2017');
-  await expect(page.locator('#view-movies .catalog-feature-rating')).toHaveText('6.2');
+  // No featured card: the poster carries the year read from the title and the rating.
+  await expect(page.locator('#view-movies .catalog-feature')).toHaveCount(0);
+  await expect(page.locator('#view-movies .catalog-tile-year')).toHaveText('2017');
+  await expect(page.locator('#view-movies .catalog-badge')).toHaveText('6.2');
 
   // Picking a category swaps the grid.
   await page.locator('#view-movies .catalog-cat[data-category-id="2"]').click();
