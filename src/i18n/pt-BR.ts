@@ -139,6 +139,8 @@ export const PT_BR_MESSAGES = {
   'catalog.director': 'Direção',
   'catalog.play': 'Assistir',
   'catalog.playFromStart': 'Assistir do início',
+  'catalog.resumeEpisode': 'Continuar T{season}:E{episode}',
+  'catalog.playFirstEpisode': 'Assistir 1º episódio',
   'catalog.addWatchlist': 'Adicionar à Minha lista',
   'catalog.removeWatchlist': 'Remover da Minha lista',
   'catalog.watchlistAdded': 'Adicionado à Minha lista',

@@ -142,6 +142,8 @@ export const EN_MESSAGES = {
   'catalog.director': 'Director',
   'catalog.play': 'Play',
   'catalog.playFromStart': 'Play from start',
+  'catalog.resumeEpisode': 'Resume S{season}:E{episode}',
+  'catalog.playFirstEpisode': 'Play first episode',
   'catalog.addWatchlist': 'Add to Watchlist',
   'catalog.removeWatchlist': 'Remove from Watchlist',
   'catalog.watchlistAdded': 'Added to Watchlist',

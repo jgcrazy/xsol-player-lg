@@ -268,6 +268,30 @@ describe('Series detail', () => {
     expect(container.querySelector<HTMLElement>('.focused')?.dataset.key).toBe('ep:e100');
   });
 
+  it('offers the first episode, or the most recent one in progress, as a shortcut', async () => {
+    catalogMock.loadSeriesInfo.mockResolvedValue(SERIES_INFO);
+    const { view, handlers } = await openWith();
+    await openDetail(view);
+
+    const shortcut = () => container.querySelector('[data-action="play-episode"]') as HTMLElement;
+    expect(shortcut().textContent).toContain('Play first episode');
+    expect(container.querySelector('.focused')?.getAttribute('data-key')).toBe('play-episode');
+
+    storageMock.getResumeList.mockReturnValue([
+      { accountId: 'x1', kind: 'episode', itemId: 'other', position: 9 },
+      { accountId: 'x1', kind: 'episode', itemId: 'e2', position: 40 },
+      { accountId: 'x1', kind: 'episode', itemId: 'e1', position: 5 },
+    ]);
+    storageMock.getResume.mockReturnValue({ position: 40 } as never);
+    view.refreshPlaybackState();
+    expect(shortcut().textContent).toContain('Resume S2:E1');
+
+    view.handleAction('select');
+    expect(handlers.onPlayVod).toHaveBeenCalledWith(expect.objectContaining({
+      itemId: 'e2', resumeSecs: 40,
+    }));
+  });
+
   it('adds and removes the series from Watchlist without losing button focus', async () => {
     catalogMock.loadSeriesInfo.mockResolvedValue(SERIES_INFO);
     const { view } = await openWith();

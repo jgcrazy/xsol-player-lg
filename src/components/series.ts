@@ -149,6 +149,11 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
 
   protected selectExtra(el: HTMLElement): boolean {
     if (el.dataset.action === 'watchlist') { this.toggleWatchlist(); return true; }
+    if (el.dataset.action === 'play-episode') {
+      const target = this.playTarget();
+      if (target) this.playEpisode(target.ep.id);
+      return true;
+    }
     if (el.dataset.season !== undefined) { this.selectSeason(Number(el.dataset.season)); return true; }
     if (el.dataset.episodeId !== undefined) { this.playEpisode(el.dataset.episodeId); return true; }
     return false;
@@ -191,6 +196,9 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
       this.detailLoading = false;
       this.selectedSeason = this.currentInfo?.seasons[0] ?? 0;
       this.renderDetail();
+      // The shortcut only exists once the episodes arrive; OK should land on it.
+      const shortcut = this.container.querySelector<HTMLElement>('[data-key="play-episode"]');
+      if (shortcut && this.nav.focused?.dataset.key === 'watchlist') this.nav.focus(shortcut);
     }
   }
 
@@ -208,6 +216,24 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
     for (const season of info.seasons) {
       const ep = (info.episodesBySeason[season] ?? []).find((e) => e.id === episodeId);
       if (ep) return ep;
+    }
+    return null;
+  }
+
+  // The detail's shortcut: the most recently watched episode of this series,
+  // or its first episode when nothing is in progress.
+  private playTarget(): { ep: Episode; resume: boolean } | null {
+    const info = this.currentInfo;
+    const a = this.account;
+    if (!info || !a) return null;
+    const saved = StorageService.getResumeList(a.id);
+    for (let i = 0; i < saved.length; i++) {
+      const ep = saved[i].kind === 'episode' ? this.findEpisode(saved[i].itemId) : null;
+      if (ep) return { ep, resume: true };
+    }
+    for (const season of info.seasons) {
+      const first = (info.episodesBySeason[season] ?? [])[0];
+      if (first) return { ep: first, resume: false };
     }
     return null;
   }
@@ -320,6 +346,7 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
     }
     const prevKey = this.nav.focused?.getAttribute('data-key') ?? null;
     const watchlisted = StorageService.isWatchlisted(a.id, 'series', series.seriesId);
+    const target = this.playTarget();
     const previousScroller = this.container.querySelector<HTMLElement>('.series-detail');
     const previousEpisodes = this.container.querySelector<HTMLElement>('.series-episodes');
     this.episodeVirtualizer.setLeadingSize(
@@ -352,6 +379,13 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
             ${info?.cast ? html`<div class="detail-cast"><span class="detail-label">${t('catalog.cast')}</span> ${info.cast}</div>` : ''}
             ${info?.director ? html`<div class="detail-cast"><span class="detail-label">${t('catalog.director')}</span> ${info.director}</div>` : ''}
             <div class="detail-actions">
+              ${target ? html`
+                <button class="detail-btn detail-btn-primary" data-focusable data-key="play-episode" data-action="play-episode">
+                  <span class="detail-btn-icon">${raw(PLAY_ICON)}</span>
+                  <span>${target.resume
+                    ? t('catalog.resumeEpisode', { season: target.ep.season, episode: target.ep.episode })
+                    : t('catalog.playFirstEpisode')}</span>
+                </button>` : ''}
               <button class="detail-btn" data-focusable data-key="watchlist" data-action="watchlist">
                 <span class="detail-btn-icon">${raw(watchlistIcon(watchlisted))}</span>
                 <span>${t(watchlisted ? 'catalog.removeWatchlist' : 'catalog.addWatchlist')}</span>
