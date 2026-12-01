@@ -827,6 +827,14 @@ export const StorageService = {
     set('time_format', format);
   },
 
+  /** The viewer's own switch for watch-progress sync. On unless they turned it off. */
+  getCloudSync(): boolean {
+    return get<unknown>('cloud_sync', true) !== false;
+  },
+  setCloudSync(on: boolean): void {
+    set('cloud_sync', on);
+  },
+
   getStartView(): 'home' | 'channels' {
     return get<unknown>('start_view', 'home') === 'channels' ? 'channels' : 'home';
   },

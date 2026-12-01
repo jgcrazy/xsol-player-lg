@@ -3,6 +3,7 @@ import { CONFIG } from '../config';
 import { SpatialNav } from '../navigation/spatial-nav';
 import { StorageService } from '../services/storage-service';
 import { ActivationService } from '../services/xsol/activation-service';
+import { WatchProgressSync } from '../services/xsol/watch-progress-sync';
 import { html, raw, type Safe } from '../utils/dom';
 import { morph } from '../utils/morph';
 import { localeOptions, t, tp, type TextMessageKey } from '../i18n';
@@ -360,6 +361,15 @@ export class Preferences {
     this.render();
   }
 
+  // Off stops sync at once, without waiting for the next heartbeat; on lets that pulse
+  // turn it back on, since only the panel knows whether this account syncs at all.
+  private toggleCloudSync(): void {
+    const on = !StorageService.getCloudSync();
+    StorageService.setCloudSync(on);
+    if (!on) WatchProgressSync.setEnabled(false);
+    this.render();
+  }
+
   private historyCard(
     id: string,
     title: TextMessageKey,
@@ -480,9 +490,9 @@ export class Preferences {
             id: 'cloud',
             icon: CLOUD_ICON,
             title: 'prefs.cloudSync',
-            subtitle: () => t('prefs.soon'),
-            soon: true,
-            run: () => {},
+            subtitle: () => t(StorageService.getCloudSync() ? 'prefs.enabled' : 'prefs.disabled'),
+            on: () => StorageService.getCloudSync(),
+            run: () => this.toggleCloudSync(),
           },
         ],
       },

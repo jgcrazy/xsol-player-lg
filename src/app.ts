@@ -1349,7 +1349,11 @@ class App {
       .then((response) => {
         // The same pulse carries "continue watching" both ways, when the panel allows it.
         // A failed pulse says nothing about it: keep the pending positions for the next one.
-        if (response.status === 200 && typeof response.data.sync === 'boolean') WatchProgressSync.setEnabled(response.data.sync);
+        // The viewer's own switch (Preferences) is an AND over the panel's: it never turns
+        // on what the panel turned off, and off here keeps the pulse from turning it on.
+        if (response.status === 200 && typeof response.data.sync === 'boolean') {
+          WatchProgressSync.setEnabled(response.data.sync === true && StorageService.getCloudSync());
+        }
         return WatchProgressSync.sync(ActivationService.activePlaylistId);
       })
       .catch(err => log.debug('Heartbeat failed:', err));
