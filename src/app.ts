@@ -1515,6 +1515,12 @@ class App {
       const channel = PlaylistService.getByIndex(index);
       return channel ? { index, name: channel.name, group: channel.group, logo: channel.logo } : null;
     };
+    // Adult-named groups never reach the home rails or the resume card — with or
+    // without the parental PIN. Hiding the group (screening) also removes it from the
+    // playlist, but a channel watched BEFORE the PIN existed would still surface here
+    // through the recents; this gate closes that hole unconditionally.
+    const safe = (item: HomeChannel | null): HomeChannel | null =>
+      item && !isAdultName(item.group) ? item : null;
     // The index alone defaults to 0, which would present the first channel as
     // "last watched" on an install that never played anything.
     const lastKey = StorageService.getLastChannelKey();
@@ -1525,7 +1531,7 @@ class App {
     const taken: Record<number, boolean> = {};
     const add = (index: number): void => {
       if (index < 0 || taken[index] || featured.length >= 4) return;
-      const item = toHome(index);
+      const item = safe(toHome(index));
       if (!item) return;
       taken[index] = true;
       featured.push(item);
@@ -1534,7 +1540,7 @@ class App {
     for (let i = 0; i < recent.length; i++) add(recent[i].channelIndex);
     for (let i = 0; featured.length < 4 && i < PlaylistService.channels.length; i++) add(i);
     return {
-      lastWatched: lastIndex >= 0 ? toHome(lastIndex) : null,
+      lastWatched: lastIndex >= 0 ? safe(toHome(lastIndex)) : null,
       featured,
       hasXtream: this.activeXtreamAccount() !== null,
     };
