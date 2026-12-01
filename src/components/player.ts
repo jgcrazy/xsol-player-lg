@@ -68,6 +68,8 @@ export class Player {
   private catchupInfo: CatchupInfo | null = null;
   private vod: VodPlayback | null = null;
   private upNextSeconds = 0;
+  private readonly nextButton: HTMLButtonElement;
+  private nextArmed = false;
   private upNextTimer: ReturnType<typeof setInterval> | null = null;
   private pendingResumeSecs = 0;
   private pendingSeekTarget: number | null = null;
@@ -142,6 +144,11 @@ export class Player {
       getChannel: () => this.currentChannel,
       getVod: () => this.vod,
     });
+    // Floats outside the OSD so it can stay up through the closing credits.
+    this.nextButton = document.createElement('button');
+    this.nextButton.className = 'player-next hidden';
+    this.nextButton.addEventListener('click', () => this.skipToNext());
+    container.appendChild(this.nextButton);
     this.osd = new PlayerOsd(container, {
       getSnapshot: () => this.osdSnapshot(),
       canAutoReveal: () => this.canAutoRevealOsd(),
@@ -681,6 +688,16 @@ export class Player {
       else if (action === 'back' || action === 'stop') this.cancelNextItem();
       return;
     }
+    // Down reaches the "Next episode" button while it is on screen; OK then skips.
+    if (action === 'down' || action === 'up') {
+      this.nextArmed = action === 'down';
+      this.refreshNextButton();
+      return;
+    }
+    if (action === 'select' && this.nextArmed) {
+      this.skipToNext();
+      return;
+    }
     switch (action) {
       case 'back':
       case 'stop': {
@@ -856,6 +873,45 @@ export class Player {
       if (this.upNextSeconds <= 0) this.playNextItem();
       else this.osd.render();
     }, 1000);
+  }
+
+  private nextEpisode(): VodQueueItem | null {
+    const v = this.vod;
+    if (!v || v.kind !== 'episode' || this.upNextTimer) return null;
+    return v.episodeQueue?.[0] ?? null;
+  }
+
+  // The closing stretch, where the button shows on its own. The feed carries no
+  // credits marker, so this is a fixed tail.
+  private nearEnd(): boolean {
+    const el = this.videoEl;
+    return !!el && Number.isFinite(el.duration) && el.duration > 0 &&
+      el.duration - el.currentTime <= CONFIG.PLAYER.NEXT_EPISODE_TAIL;
+  }
+
+  private refreshNextButton(): void {
+    const osdUp = this.osd.isVisible();
+    const visible = !!this.nextEpisode() && (osdUp || this.nearEnd());
+    if (!visible) this.nextArmed = false;
+    const btn = this.nextButton;
+    const label = t('player.nextEpisode');
+    if (btn.textContent !== label) btn.textContent = label;
+    btn.classList.toggle('hidden', !visible);
+    btn.classList.toggle('above-osd', osdUp);
+    btn.classList.toggle('focused', this.nextArmed);
+  }
+
+  private skipToNext(): void {
+    const v = this.vod;
+    const next = this.nextEpisode();
+    if (!v || !next) return;
+    if (this.nearEnd()) {
+      this.onEnded(); // skipped over the credits: the episode counts as watched
+    } else {
+      this.stop(); // saves where the skipped episode was left
+      this.startNextItem(next, (v.episodeQueue ?? []).slice(1), true, v.onBack);
+    }
+    this.playNextItem();
   }
 
   private clearUpNextTimer(): void {
@@ -1060,6 +1116,7 @@ export class Player {
   showOSD(): void {
     if (this.livePreviewMode) return;
     this.osd.show();
+    this.refreshNextButton();
   }
 
   getVideoElement(): HTMLVideoElement | null { return this.videoEl; }
@@ -1297,10 +1354,12 @@ export class Player {
       if (entry) WatchProgressSync.track(entry);
     }
     this.osd.refreshProgress();
+    this.refreshNextButton();
   }
 
   hideOSD(): void {
     this.osd.hide();
+    this.refreshNextButton();
     this.stopDvrPauseTick();
   }
 

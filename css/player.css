@@ -434,6 +434,33 @@
   color: #fff;
 }
 
+/* "Next episode": outside the OSD so it survives the OSD auto-hiding during the
+   closing credits; it lifts clear of the OSD while that is up. */
+.player-next {
+  position: absolute;
+  right: 72px;
+  bottom: 60px;
+  z-index: 61;
+  padding: 14px 28px;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: rgba(30, 30, 50, 0.92);
+  color: #e8e8e8;
+  font-size: 26px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.player-next.above-osd {
+  bottom: 240px;
+}
+
+.player-next.focused {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
 /* Player sidebar overlay (Magic Remote / left key) */
 .player-sidebar {
   position: absolute;

@@ -1077,6 +1077,69 @@ describe('Player VOD mode', () => {
     expect(player.isVod()).toBe(true);
   });
 
+  describe('next episode button', () => {
+    const episode = (id: string, over = {}) => req({
+      url: `http://host:8080/series/u/p/${id}.mp4`, title: `Episode ${id}`, itemId: id,
+      kind: 'episode' as const, ...over,
+    });
+    const button = () => container.querySelector<HTMLElement>('.player-next')!;
+    const start = (resumeSecs: number) => {
+      // startNextItem swaps the element in place, so this one has to be in the DOM.
+      HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
+      HTMLMediaElement.prototype.pause = vi.fn();
+      HTMLMediaElement.prototype.load = vi.fn();
+      const video = document.createElement('video');
+      Object.defineProperty(video, 'duration', { value: 3000, configurable: true });
+      Object.defineProperty(video, 'currentTime', { value: 0, writable: true, configurable: true });
+      container.appendChild(video);
+      player.init(video);
+      player.playVod(episode('1', { resumeSecs, episodeQueue: [episode('2'), episode('3')] }));
+      video.dispatchEvent(new Event('loadedmetadata'));
+      return video;
+    };
+
+    it('shows with the OSD, and Down then OK skips to the next episode', async () => {
+      const { StorageService } = await import('../services/storage-service');
+      const video = start(600);
+      player.hideOSD();
+      video.dispatchEvent(new Event('timeupdate'));
+      expect(button().classList.contains('hidden')).toBe(true);
+
+      player.showOSD();
+      expect(button().classList.contains('hidden')).toBe(false);
+      expect(button().textContent).toBe('Next episode');
+
+      player.handleAction('down');
+      expect(button().classList.contains('focused')).toBe(true);
+      player.handleAction('select');
+      expect(player.isVod()).toBe(true);
+      expect(container.querySelector('#player-osd')?.textContent).toContain('Episode 2');
+      // Skipped mid-way: the episode keeps its place.
+      expect(StorageService.clearResume).not.toHaveBeenCalledWith('x1', 'episode', '1');
+    });
+
+    it('shows by itself over the closing stretch and marks the episode watched', async () => {
+      const { StorageService } = await import('../services/storage-service');
+      const video = start(2900);
+      player.hideOSD();
+      video.dispatchEvent(new Event('timeupdate'));
+      expect(button().classList.contains('hidden')).toBe(false);
+
+      button().click();
+      expect(StorageService.clearResume).toHaveBeenCalledWith('x1', 'episode', '1');
+      expect(container.querySelector('#player-osd')?.textContent).toContain('Episode 2');
+    });
+
+    it('stays away for a movie and for the last episode', () => {
+      const video = fakeVideo(3000);
+      player.init(video);
+      player.playVod(episode('9', { episodeQueue: [] }));
+      video.dispatchEvent(new Event('loadedmetadata'));
+      player.showOSD();
+      expect(button().classList.contains('hidden')).toBe(true);
+    });
+  });
+
   it('seeks with the rewind and fast-forward keys', () => {
     const video = fakeVideo(3600);
     player.init(video);

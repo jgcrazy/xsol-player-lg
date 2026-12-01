@@ -75,6 +75,7 @@ export const CONFIG = {
     SUBTITLE_OFFSET_MAX: 60,    // max |offset| the adjuster allows (seconds)
     SUBTITLE_SEARCH_TIMEOUT: 8000, // ms one online provider may take before the merged search gives up on it
     UP_NEXT_COUNTDOWN: 10,      // seconds before the queued episode/movie starts automatically
+    NEXT_EPISODE_TAIL: 120,     // final seconds of an episode in which "Next episode" shows unprompted
   },
 
   EPG: {
