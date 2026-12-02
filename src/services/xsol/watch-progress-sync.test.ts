@@ -69,6 +69,15 @@ describe('WatchProgressSync', () => {
     expect(post).toHaveBeenCalledTimes(3);
   });
 
+  it('drops a batch the panel rejects with 422 instead of jamming forever', async () => {
+    WatchProgressSync.setEnabled(true);
+    WatchProgressSync.track(entry({}));
+    post.mockResolvedValueOnce({ status: 422, data: { message: 'invalid' } });
+    await WatchProgressSync.sync(ACCOUNT);
+    await WatchProgressSync.sync(ACCOUNT); // the poisoned item is gone: second push is empty
+    expect(post.mock.calls[1][0]).toEqual([]);
+  });
+
   it('keeps unsent positions across a sync-off and uploads them once sync returns', async () => {
     WatchProgressSync.setEnabled(true);
     WatchProgressSync.track(entry({}));

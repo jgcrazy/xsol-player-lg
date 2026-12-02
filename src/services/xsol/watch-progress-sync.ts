@@ -93,6 +93,13 @@ async function push(accountId: string): Promise<void> {
   }
   const sent = keys.slice(-MAX_BATCH);
   const response = await PanelClient.watchProgress(sent.map(key => toItem(batch[key])));
+  // 422 = the panel rejected the batch's shape; resending is pointless and one poisoned
+  // item (e.g. an over-long item_id) would otherwise jam this TV's sync forever. Drop it,
+  // matching the Flutter/Roku clients.
+  if (response.status === 422) {
+    for (let i = 0; i < sent.length; i++) delete pending[sent[i]];
+    return;
+  }
   if (response.status !== 200) return; // the batch stays pending for the next pulse
   const data = response.data;
   if (data.sync !== true) {
