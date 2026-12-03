@@ -558,6 +558,7 @@ export const EN_MESSAGES = {
   'app.exitHint': 'Press back again to exit',
   'app.saveFailed': 'Unable to save changes. Please try again.',
   'renewal.dueDate': 'Your subscription is due on {date}',
+  'renewal.expiredNotice': 'Your access has expired. Renew to continue.',
   'renewal.instruction': 'Pay in your bank app — awaiting payment…',
   'renewal.generating': 'Generating the Pix code…',
   'renewal.tapToRenew': 'Tap "Renew now" to generate the Pix code.',

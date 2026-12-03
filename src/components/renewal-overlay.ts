@@ -51,8 +51,9 @@ export class RenewalOverlay {
 
   /**
    * `check`: resultado do `mode:check` (plano/valor/vencimento). `blocked`:
-   * `state=="expired"` — a tela já cobra (`charge`) na hora, sem esperar
-   * toque; `false` (`expiring`) mostra "Renovar agora" primeiro.
+   * `state=="expired"` — muda só o TEXTO ("seu acesso venceu") e o destino do
+   * Fechar; NÃO cobra sozinho. Tanto vencendo quanto vencido mostram "Renovar
+   * agora" primeiro: a cobrança (`charge`) só nasce quando o cliente toca nele.
    */
   show(check: RenewalCheck, blocked: boolean): void {
     this.pendingCheck = check;
@@ -72,7 +73,6 @@ export class RenewalOverlay {
     }
     this.el.classList.remove('hidden');
     this.render();
-    if (blocked) void this.requestNewQr();
     this.startTick();
   }
 
@@ -243,7 +243,9 @@ export class RenewalOverlay {
       <div class="renewal-dialog" role="dialog" aria-modal="true">
         <h2 class="renewal-plan">${plan}</h2>
         <p class="renewal-amount">${amount}</p>
-        ${dueDate ? html`<p class="renewal-due-date">${t('renewal.dueDate', { date: dueDate })}</p>` : ''}
+        ${!offer && this.blocked
+          ? html`<p class="renewal-due-date">${t('renewal.expiredNotice')}</p>`
+          : (dueDate ? html`<p class="renewal-due-date">${t('renewal.dueDate', { date: dueDate })}</p>` : '')}
         ${showQr
           ? html`<img class="renewal-qr" alt="${t('renewal.qrAlt')}" src="${qrDataUrl(offer.brCode)}">`
           : ''}

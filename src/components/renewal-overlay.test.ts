@@ -95,9 +95,13 @@ describe('RenewalOverlay — expiring (dispensable, não cobra na hora)', () => 
   });
 });
 
-describe('RenewalOverlay — expired (bloqueio, cobra na hora)', () => {
-  it('cobra automaticamente ao abrir, com blocked:true', async () => {
+describe('RenewalOverlay — expired (aviso primeiro, nao cobra na hora)', () => {
+  it('NAO cobra ao abrir no expired; cobra (blocked:true) so ao tocar "Renovar"', async () => {
     overlay.show({ ...CHECK, state: 'expired' }, true);
+    await settle();
+    expect(RenewalClient.charge).not.toHaveBeenCalled();
+    expect(document.querySelector('.renewal-qr')).toBeNull();
+    overlay.handleAction('left'); overlay.handleAction('select');
     await settle();
     expect(RenewalClient.charge).toHaveBeenCalledWith('tic_123', true);
     expect(document.querySelector('.renewal-qr')).not.toBeNull();
@@ -108,6 +112,7 @@ describe('RenewalOverlay — polling e anti-pagamento-duplo', () => {
   it('nunca regenera o QR enquanto awaiting, mesmo passando o tempo', async () => {
     overlay.show(CHECK, true);
     await settle();
+    overlay.handleAction('left'); overlay.handleAction('select'); await settle(); // vencido agora exige tocar "Renovar"
     await vi.advanceTimersByTimeAsync(5000);
     await vi.advanceTimersByTimeAsync(5000);
     expect(RenewalClient.charge).toHaveBeenCalledTimes(1);
@@ -117,6 +122,7 @@ describe('RenewalOverlay — polling e anti-pagamento-duplo', () => {
   it('para de chamar a rede depois de hide() (sem timer vazando)', async () => {
     overlay.show(CHECK, true);
     await settle();
+    overlay.handleAction('left'); overlay.handleAction('select'); await settle(); // vencido agora exige tocar "Renovar"
     overlay.hide();
     const callsBefore = vi.mocked(RenewalClient.pollStatus).mock.calls.length;
     await vi.advanceTimersByTimeAsync(20000);
@@ -126,6 +132,7 @@ describe('RenewalOverlay — polling e anti-pagamento-duplo', () => {
   it('confirmed -> estado "liberando" e dispara re-check de ativação', async () => {
     overlay.show(CHECK, true);
     await settle();
+    overlay.handleAction('left'); overlay.handleAction('select'); await settle(); // vencido agora exige tocar "Renovar"
     vi.mocked(RenewalClient.pollStatus).mockResolvedValue('confirmed');
     await vi.advanceTimersByTimeAsync(5000);
     expect(text('.renewal-status')).toContain('Payment received');
@@ -136,6 +143,7 @@ describe('RenewalOverlay — polling e anti-pagamento-duplo', () => {
   it('confirmed -> para de perguntar o status_url ao gestor para sempre', async () => {
     overlay.show(CHECK, true);
     await settle();
+    overlay.handleAction('left'); overlay.handleAction('select'); await settle(); // vencido agora exige tocar "Renovar"
     vi.mocked(RenewalClient.pollStatus).mockResolvedValue('confirmed');
     await vi.advanceTimersByTimeAsync(5000); // poll que detecta confirmed
     const callsAtConfirm = vi.mocked(RenewalClient.pollStatus).mock.calls.length;
@@ -146,6 +154,7 @@ describe('RenewalOverlay — polling e anti-pagamento-duplo', () => {
   it('confirmed + ainda bloqueado -> re-check de ativação para sozinho depois de ~3 min', async () => {
     overlay.show(CHECK, true);
     await settle();
+    overlay.handleAction('left'); overlay.handleAction('select'); await settle(); // vencido agora exige tocar "Renovar"
     vi.mocked(RenewalClient.pollStatus).mockResolvedValue('confirmed');
     await vi.advanceTimersByTimeAsync(5000); // vira releasing, começa o re-check
     await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 1000); // passa o teto de 3 min, continua bloqueado
@@ -158,6 +167,7 @@ describe('RenewalOverlay — polling e anti-pagamento-duplo', () => {
   it('confirmed + desbloqueia durante o re-check -> fecha a tela sozinha', async () => {
     overlay.show(CHECK, true);
     await settle();
+    overlay.handleAction('left'); overlay.handleAction('select'); await settle(); // vencido agora exige tocar "Renovar"
     vi.mocked(RenewalClient.pollStatus).mockResolvedValue('confirmed');
     await vi.advanceTimersByTimeAsync(5000); // vira releasing, 1ª chamada de refresh já dispara aqui
     activationState.locked = false; // a próxima chamada de refresh já encontra liberado
@@ -168,6 +178,7 @@ describe('RenewalOverlay — polling e anti-pagamento-duplo', () => {
   it('expired/not_found no polling mostra aviso de dupla cobranca e permite gerar outro QR', async () => {
     overlay.show(CHECK, true);
     await settle();
+    overlay.handleAction('left'); overlay.handleAction('select'); await settle(); // vencido agora exige tocar "Renovar"
     vi.mocked(RenewalClient.pollStatus).mockResolvedValue('expired');
     await vi.advanceTimersByTimeAsync(5000);
     expect(text('.renewal-status')).toContain('expired');

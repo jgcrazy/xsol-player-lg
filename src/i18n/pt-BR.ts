@@ -555,6 +555,7 @@ export const PT_BR_MESSAGES = {
   'app.exitHint': 'Pressione Voltar novamente para sair',
   'app.saveFailed': 'Não foi possível salvar as alterações. Tente novamente.',
   'renewal.dueDate': 'Sua assinatura vence em {date}',
+  'renewal.expiredNotice': 'Seu acesso venceu. Renove para continuar.',
   'renewal.instruction': 'Pague no app do seu banco — aguardando pagamento…',
   'renewal.generating': 'Gerando o código Pix…',
   'renewal.tapToRenew': 'Toque em "Renovar agora" para gerar o código Pix.',
