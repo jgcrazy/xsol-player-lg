@@ -101,6 +101,8 @@ export function parseRenewalOfferResponse(data: unknown): RenewalOffer | null {
   const statusUrl = typeof rec.status_url === 'string' ? rec.status_url.trim() : '';
   if (!brCode || !statusUrl) return null;
   const amountCents = typeof rec.amount_cents === 'number' ? rec.amount_cents : 0;
+  // Tela de dinheiro: sem valor não se oferece QR (evita "R$ 0,00"), igual a parseRenewalCheckResponse.
+  if (amountCents <= 0) return null;
   const pollAfter = typeof rec.poll_after_seconds === 'number' ? rec.poll_after_seconds : 5;
   return {
     key: typeof rec.key === 'string' ? rec.key.trim() : '',

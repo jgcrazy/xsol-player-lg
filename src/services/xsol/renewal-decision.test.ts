@@ -152,9 +152,16 @@ describe('parseRenewalOfferResponse', () => {
     expect(parseRenewalOfferResponse({ eligible: true, br_code: 'x', status_url: '' })).toBeNull();
   });
 
+  it('amount_cents ausente ou <= 0 -> null (tela de dinheiro, evita R$ 0,00)', () => {
+    expect(parseRenewalOfferResponse({ eligible: true, br_code: '000201', status_url: 'https://x/status' })).toBeNull();
+    expect(parseRenewalOfferResponse({
+      eligible: true, br_code: '000201', status_url: 'https://x/status', amount_cents: 0,
+    })).toBeNull();
+  });
+
   it('poll_after_seconds <= 0 -> default 5', () => {
     const offer = parseRenewalOfferResponse({
-      eligible: true, br_code: '000201', status_url: 'https://x/status', poll_after_seconds: 0,
+      eligible: true, br_code: '000201', status_url: 'https://x/status', amount_cents: 2000, poll_after_seconds: 0,
     });
     expect(offer?.pollAfterSeconds).toBe(5);
   });
