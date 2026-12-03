@@ -1321,8 +1321,9 @@ class App {
    * ASSINATURA do cliente está vencendo/vencida, independente da validade do
    * aparelho no painel (duas validades independentes). Roda no máximo uma vez
    * por abertura do app — nunca repete nos reloads de `loadData()`. `expired`
-   * é o caminho principal (força a tela de Acesso e já cobra); `expiring` é
-   * um aviso dispensável sobre a view atual. Fail-closed em qualquer falha.
+   * força a tela de Acesso e mostra o AVISO primeiro (NÃO cobra; o QR/charge
+   * só nasce ao tocar "Renovar agora", desenho "B"); `expiring` é um aviso
+   * dispensável sobre a view atual. Fail-closed em qualquer falha.
    */
   private async checkRenewal(): Promise<void> {
     if (this.renewalCheckedThisSession) return;

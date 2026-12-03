@@ -83,6 +83,21 @@ describe('RenewalOverlay — expiring (dispensable, não cobra na hora)', () => 
     expect(document.querySelector('.renewal-qr')).not.toBeNull();
   });
 
+  it('2º "select" durante a cobrança em trânsito (busy) NÃO fecha a tela de dinheiro', async () => {
+    let resolveTicket!: (v: { status: number; data: { ticket: string } }) => void;
+    vi.mocked(PanelClient.renewalTicket).mockReturnValue(
+      new Promise(resolve => { resolveTicket = resolve; }),
+    );
+    overlay.show(CHECK, false);
+    overlay.handleAction('left');
+    overlay.handleAction('select'); // dispara o charge; busy=true, botão de ação some
+    overlay.handleAction('select'); // 2º OK: sem o guard, cairia no hide()
+    expect(overlay.visible).toBe(true);
+    resolveTicket({ status: 200, data: { ticket: 'tic_123' } });
+    await settle();
+    expect(document.querySelector('.renewal-qr')).not.toBeNull();
+  });
+
   it('falha ao cobrar (ticket vazio) e falls-closed: continua mostrando o aviso, sem travar', async () => {
     vi.mocked(PanelClient.renewalTicket).mockResolvedValue({ status: 200, data: {} });
     overlay.show(CHECK, false);

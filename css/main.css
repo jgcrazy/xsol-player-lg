@@ -494,7 +494,9 @@ h3 {
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.6);
-  z-index: 10000;
+  /* Acima dos outros modais (10000): a tela de dinheiro nunca fica atrás de
+     um lembrete/confirmação se os dois coexistirem. */
+  z-index: 10001;
 }
 .renewal-overlay.hidden {
   display: none;

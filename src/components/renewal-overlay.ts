@@ -96,6 +96,11 @@ export class RenewalOverlay {
         if (this.hasActionButton()) { this.focus = 'close'; this.render(); }
         break;
       case 'select':
+        // Durante a cobrança (busy), um 2º OK (duplo-clique/impaciência) NÃO
+        // fecha a tela de dinheiro: ignora até o charge resolver. Sem isso,
+        // focus ainda vale 'action' mas hasActionButton() já é false → caía no
+        // else hide() e sumia com a cobrança em trânsito.
+        if (this.busy) break;
         if (this.focus === 'action' && this.hasActionButton()) void this.requestNewQr();
         else this.hide();
         break;
