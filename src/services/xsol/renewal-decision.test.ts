@@ -125,20 +125,24 @@ describe('checkDueDateFormatted', () => {
 });
 
 describe('isRenewalCheckNegativeCacheFresh', () => {
+  const now = Date.UTC(2026, 11, 2, 12, 0, 0);
   it('null -> nao esta fresco (nunca cacheado)', () => {
-    expect(isRenewalCheckNegativeCacheFresh(null)).toBe(false);
+    expect(isRenewalCheckNegativeCacheFresh(null, 'acc1', 'acc1', now)).toBe(false);
   });
 
-  it('ha 1h -> fresco (nao repetir)', () => {
-    const now = Date.UTC(2026, 11, 2, 12, 0, 0);
-    const at = now - 60 * 60 * 1000;
-    expect(isRenewalCheckNegativeCacheFresh(at, now)).toBe(true);
+  it('ha 30min, mesma conta -> fresco (nao repetir)', () => {
+    const at = now - 30 * 60 * 1000;
+    expect(isRenewalCheckNegativeCacheFresh(at, 'acc1', 'acc1', now)).toBe(true);
   });
 
-  it('ha 25h -> nao e mais fresco (pode checar de novo)', () => {
-    const now = Date.UTC(2026, 11, 2, 12, 0, 0);
-    const at = now - 25 * 60 * 60 * 1000;
-    expect(isRenewalCheckNegativeCacheFresh(at, now)).toBe(false);
+  it('ha 2h -> nao e mais fresco (pode checar de novo)', () => {
+    const at = now - 2 * 60 * 60 * 1000;
+    expect(isRenewalCheckNegativeCacheFresh(at, 'acc1', 'acc1', now)).toBe(false);
+  });
+
+  it('conta ativa diferente da cacheada -> nao esta fresco (re-verifica)', () => {
+    const at = now - 30 * 60 * 1000;
+    expect(isRenewalCheckNegativeCacheFresh(at, 'acc1', 'acc2', now)).toBe(false);
   });
 });
 

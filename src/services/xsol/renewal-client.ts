@@ -52,13 +52,14 @@ async function post(ticket: string, fields: Record<string, unknown>): Promise<un
 
 export const RenewalClient = {
   /** `mode:check` — barato, NÃO cria cobrança nem aviso ao admin. */
-  async check(ticket: string): Promise<RenewalCheck | null> {
+  async check(ticket: string, activeAccountId = ''): Promise<RenewalCheck | null> {
     const tkt = ticket.trim();
     if (!tkt) return null;
     const data = await post(tkt, { mode: 'check' });
     if (data && typeof data === 'object' && (data as Record<string, unknown>).eligible === false) {
       const link = StorageService.getDeviceLink();
       link.renewalCheckNegativeAt = Date.now();
+      link.renewalCheckNegativeAccountId = activeAccountId; // cache por login
       StorageService.setDeviceLink(link);
     }
     return parseRenewalCheckResponse(data);

@@ -1328,13 +1328,19 @@ class App {
     if (this.renewalCheckedThisSession) return;
     this.renewalCheckedThisSession = true;
     try {
-      if (isRenewalCheckNegativeCacheFresh(StorageService.getDeviceLink().renewalCheckNegativeAt)) return;
+      // Cache negativo POR LOGIN: a conta ativa entra na validação e na gravação,
+      // então trocar/adicionar login re-verifica na hora.
+      const activeAccountId = ActivationService.activePlaylistId;
+      const link = StorageService.getDeviceLink();
+      if (isRenewalCheckNegativeCacheFresh(
+        link.renewalCheckNegativeAt, link.renewalCheckNegativeAccountId, activeAccountId,
+      )) return;
       const ticketResponse = await PanelClient.renewalTicket();
       const ticket = ticketResponse.status === 200 && typeof ticketResponse.data.ticket === 'string'
         ? ticketResponse.data.ticket.trim()
         : '';
       if (!ticket) return;
-      const check = await RenewalClient.check(ticket);
+      const check = await RenewalClient.check(ticket, activeAccountId);
       if (!check) return;
       const action = decideFromCheck(check);
       if (action === 'none') return;

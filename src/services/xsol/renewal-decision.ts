@@ -133,12 +133,20 @@ export function decideFromCheck(check: RenewalCheck | null): RenewalAction {
 }
 
 /**
- * Cache negativo do `check` (`eligible:false`): não repete antes de 24h (evita
- * martelar o gestor em quem não é cliente). Positivo nunca cacheia.
+ * Cache negativo do `check` (`eligible:false`): não repete antes de 1h (evita
+ * martelar o gestor em quem não é cliente, mas curto o bastante para um cliente
+ * que acabou de vencer ver o QR logo). É validado POR LOGIN (o chamador confere
+ * a conta ativa contra a conta gravada). Positivo nunca cacheia.
  */
-export function isRenewalCheckNegativeCacheFresh(negativeCheckedAt: number | null | undefined, now = Date.now()): boolean {
+export function isRenewalCheckNegativeCacheFresh(
+  negativeCheckedAt: number | null | undefined,
+  cachedAccountId: string | null | undefined,
+  activeAccountId: string,
+  now = Date.now(),
+): boolean {
   if (negativeCheckedAt == null) return false;
-  return now - negativeCheckedAt < 24 * 60 * 60 * 1000;
+  if ((cachedAccountId ?? '') !== activeAccountId) return false; // outro login → re-verifica
+  return now - negativeCheckedAt < 60 * 60 * 1000;
 }
 
 /** `GET {status_url}` → `status`. */
