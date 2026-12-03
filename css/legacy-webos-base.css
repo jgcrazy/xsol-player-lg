@@ -12,6 +12,7 @@
   .live-badge > * + * { margin-left: 6px; }
   .loading-container > * + * { margin-top: 24px; }
   .reminder-buttons > * + *, .catchup-resume-buttons > * + *, .confirmation-buttons > * + * { margin-left: 24px; }
+  .renewal-buttons > * + * { margin-left: 24px; }
   .playlist-tabs > * + * { margin-left: 4px; }
   .group-item > * + * { margin-left: 14px; }
   .channel-list-scroll.recent-list > * + * { margin-top: 4px; }

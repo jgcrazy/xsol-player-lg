@@ -40,6 +40,9 @@ import { LoginService } from './services/xsol/login-service';
 import { PlayerPresentation } from './components/player-presentation';
 import { PanelClient, type WatchingInfo } from './services/xsol/panel-client';
 import { WatchProgressSync } from './services/xsol/watch-progress-sync';
+import { RenewalClient } from './services/xsol/renewal-client';
+import { decideFromCheck, isRenewalCheckNegativeCacheFresh } from './services/xsol/renewal-decision';
+import { RenewalOverlay } from './components/renewal-overlay';
 import { showToast } from './components/toast';
 import { showNumberEntry, hideNumberEntry } from './components/number-entry';
 import { ReminderService } from './services/reminder-service';
@@ -94,6 +97,10 @@ class App {
   private reminderPrompt = new ReminderPrompt();
   private networkPrompt = new ConfirmationPrompt();
   private pinPrompt = new PinPrompt();
+  private renewalOverlay = new RenewalOverlay();
+  // Renovação na TV (Fase 2): a assinatura do cliente no gestor é olhada no
+  // máximo uma vez por abertura do app, nunca nos reloads de loadData().
+  private renewalCheckedThisSession = false;
   private reminderManager!: ReminderManager;
   private reminderManagerOrigin: 'settings' | 'epg' = 'settings';
   private tabBar!: TabBar;
@@ -828,6 +835,9 @@ class App {
           this.sendHeartbeat();
         })
         .catch(err => log.warn('Activation check failed:', err));
+      // Independent of the device's own activation above: the customer's IPTV
+      // login/subscription on the gestor. Once per app session.
+      void this.checkRenewal();
 
       this.scanReminders();
       ReminderService.reschedulePending();
@@ -1307,6 +1317,35 @@ class App {
   }
 
   /**
+   * Fase 2 — QR de renovação na TV: pergunta ao gestor (`mode:check`) se a
+   * ASSINATURA do cliente está vencendo/vencida, independente da validade do
+   * aparelho no painel (duas validades independentes). Roda no máximo uma vez
+   * por abertura do app — nunca repete nos reloads de `loadData()`. `expired`
+   * é o caminho principal (força a tela de Acesso e já cobra); `expiring` é
+   * um aviso dispensável sobre a view atual. Fail-closed em qualquer falha.
+   */
+  private async checkRenewal(): Promise<void> {
+    if (this.renewalCheckedThisSession) return;
+    this.renewalCheckedThisSession = true;
+    try {
+      if (isRenewalCheckNegativeCacheFresh(StorageService.getDeviceLink().renewalCheckNegativeAt)) return;
+      const ticketResponse = await PanelClient.renewalTicket();
+      const ticket = ticketResponse.status === 200 && typeof ticketResponse.data.ticket === 'string'
+        ? ticketResponse.data.ticket.trim()
+        : '';
+      if (!ticket) return;
+      const check = await RenewalClient.check(ticket);
+      if (!check) return;
+      const action = decideFromCheck(check);
+      if (action === 'none') return;
+      if (action === 'blockScreen') this.lockToAccess();
+      this.renewalOverlay.show(check, action === 'blockScreen');
+    } catch (err) {
+      log.warn('Renewal check failed:', err);
+    }
+  }
+
+  /**
    * Keeps the activation honest while the app runs: re-reads it on a timer, locks
    * the app the moment the panel reports it expired or blocked, and tells the
    * panel the device is online (and what it is playing) once a minute.
@@ -1653,6 +1692,7 @@ class App {
   // "button does nothing" report is usually an unexpected consumer, not a lost key.
   private keyConsumer(currentView: string): string {
     if (this.networkPrompt.visible) return 'network_prompt';
+    if (this.renewalOverlay.visible) return 'renewal_overlay';
     if (this.reminderPrompt.visible) return 'reminder_prompt';
     if (this.epgGrid.isPromptVisible) return 'epg_prompt';
     if (this.settings.isPromptVisible) return 'settings_prompt';
@@ -1684,6 +1724,10 @@ class App {
     }
     if (this.pinPrompt.visible) {
       this.pinPrompt.handleAction(action, event);
+      return;
+    }
+    if (this.renewalOverlay.visible) {
+      this.renewalOverlay.handleAction(action);
       return;
     }
     if (this.reminderPrompt.visible) {

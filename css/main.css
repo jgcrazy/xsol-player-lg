@@ -483,6 +483,91 @@ h3 {
   color: var(--danger);
 }
 
+/* QR de renovação na TV (Fase 2) — overlay modal com o Pix do gestor */
+.renewal-overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 10000;
+}
+.renewal-overlay.hidden {
+  display: none;
+}
+.renewal-dialog {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 40px 48px;
+  max-width: 560px;
+  text-align: center;
+}
+.renewal-plan {
+  margin: 0 0 8px;
+  font-size: 28px;
+  color: var(--text-primary);
+}
+.renewal-amount {
+  margin: 0 0 8px;
+  font-size: 40px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.renewal-due-date {
+  margin: 0 0 16px;
+  font-size: 22px;
+  color: var(--warning);
+}
+.renewal-qr {
+  display: block;
+  width: 240px;
+  height: 240px;
+  margin: 0 auto 16px;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+}
+.renewal-status {
+  margin: 0;
+  font-size: 26px;
+  color: var(--text-primary);
+}
+.renewal-message {
+  margin: 12px 0 0;
+  font-size: 20px;
+  color: var(--warning);
+}
+.renewal-buttons {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  margin-top: 28px;
+}
+.renewal-btn {
+  min-width: 160px;
+  padding: 14px 32px;
+  font-size: 26px;
+  color: var(--text-primary);
+  background: transparent;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.renewal-btn:disabled {
+  opacity: 0.5;
+}
+.renewal-btn.focused {
+  border-color: var(--focus-ring);
+  background: var(--accent-dim);
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
 /* EPG reminder bell badge — dim on any future program (affordance), accent once set */
 .epg-bell-glyph {
   width: 22px;
