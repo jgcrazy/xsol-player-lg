@@ -119,10 +119,22 @@ export class RenewalOverlay {
     this.tickTimer = null;
   }
 
+  /**
+   * Só roda depois de `confirmed`. Teto de ~3 min: passado isso, o cliente já
+   * está liberado ou o re-check normal do app (`ACTIVATION_RECHECK_INTERVAL_MS`)
+   * assume — esta tela nunca martela o painel para sempre.
+   */
   private startActivationRecheck(): void {
     if (this.activationTimer !== null) return;
+    const startedAt = Date.now();
     const attempt = (): void => {
-      void ActivationService.refresh().catch(err => log.warn('Activation re-check failed:', err));
+      void ActivationService.refresh()
+        .then(() => {
+          if (!this.visible) return;
+          if (!ActivationService.locked) { this.hide(); return; } // cliente já liberado
+          if (Date.now() - startedAt >= 3 * 60 * 1000) this.stopActivationRecheck();
+        })
+        .catch(err => log.warn('Activation re-check failed:', err));
     };
     attempt();
     this.activationTimer = setInterval(attempt, CONFIG.XSOL.RENEWAL_ACTIVATION_RECHECK_INTERVAL_MS);
@@ -149,11 +161,14 @@ export class RenewalOverlay {
     const decision = decidePollState(status, elapsed);
     this.screenState = decision.state;
     this.message = decision.message;
+    this.render();
     if (this.screenState === 'releasing') {
+      // Status não muda mais depois de confirmado: para de perguntar ao
+      // gestor para sempre; só o re-check de ativação continua (com teto).
       if (!this.confirmedAt) this.confirmedAt = Date.now();
       this.startActivationRecheck();
+      return;
     }
-    this.render();
     if (this.screenState === 'expiredRetry') return; // cliente pede QR novo manualmente
     this.schedulePoll();
   }

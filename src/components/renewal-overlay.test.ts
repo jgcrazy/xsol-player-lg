@@ -15,8 +15,9 @@ vi.mock('../services/xsol/panel-client', () => ({
 vi.mock('../services/xsol/renewal-client', () => ({
   RenewalClient: { charge: vi.fn(), pollStatus: vi.fn() },
 }));
+const activationState = vi.hoisted(() => ({ locked: true }));
 vi.mock('../services/xsol/activation-service', () => ({
-  ActivationService: { refresh: vi.fn(async () => false), get locked() { return true; } },
+  ActivationService: { refresh: vi.fn(async () => false), get locked() { return activationState.locked; } },
 }));
 
 const CHECK: RenewalCheck = {
@@ -40,6 +41,7 @@ beforeEach(() => {
   vi.mocked(PanelClient.renewalTicket).mockResolvedValue({ status: 200, data: { ticket: 'tic_123' } });
   vi.mocked(RenewalClient.charge).mockResolvedValue(OFFER);
   vi.mocked(RenewalClient.pollStatus).mockResolvedValue('awaiting');
+  activationState.locked = true;
   overlay = new RenewalOverlay();
 });
 
@@ -129,6 +131,38 @@ describe('RenewalOverlay — polling e anti-pagamento-duplo', () => {
     expect(text('.renewal-status')).toContain('Payment received');
     await vi.advanceTimersByTimeAsync(5000);
     expect(ActivationService.refresh).toHaveBeenCalled();
+  });
+
+  it('confirmed -> para de perguntar o status_url ao gestor para sempre', async () => {
+    overlay.show(CHECK, true);
+    await settle();
+    vi.mocked(RenewalClient.pollStatus).mockResolvedValue('confirmed');
+    await vi.advanceTimersByTimeAsync(5000); // poll que detecta confirmed
+    const callsAtConfirm = vi.mocked(RenewalClient.pollStatus).mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000); // 10 min — nenhum poll novo
+    expect(RenewalClient.pollStatus).toHaveBeenCalledTimes(callsAtConfirm);
+  });
+
+  it('confirmed + ainda bloqueado -> re-check de ativação para sozinho depois de ~3 min', async () => {
+    overlay.show(CHECK, true);
+    await settle();
+    vi.mocked(RenewalClient.pollStatus).mockResolvedValue('confirmed');
+    await vi.advanceTimersByTimeAsync(5000); // vira releasing, começa o re-check
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 1000); // passa o teto de 3 min, continua bloqueado
+    const callsAfterCap = vi.mocked(ActivationService.refresh).mock.calls.length;
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000); // nenhuma chamada nova depois do teto
+    expect(ActivationService.refresh).toHaveBeenCalledTimes(callsAfterCap);
+    expect(overlay.visible).toBe(true); // não fecha sozinha sem desbloquear, mas também não martela pra sempre
+  });
+
+  it('confirmed + desbloqueia durante o re-check -> fecha a tela sozinha', async () => {
+    overlay.show(CHECK, true);
+    await settle();
+    vi.mocked(RenewalClient.pollStatus).mockResolvedValue('confirmed');
+    await vi.advanceTimersByTimeAsync(5000); // vira releasing, 1ª chamada de refresh já dispara aqui
+    activationState.locked = false; // a próxima chamada de refresh já encontra liberado
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(overlay.visible).toBe(false);
   });
 
   it('expired/not_found no polling mostra aviso de dupla cobranca e permite gerar outro QR', async () => {
