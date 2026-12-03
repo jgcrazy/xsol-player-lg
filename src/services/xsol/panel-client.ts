@@ -239,6 +239,15 @@ export const PanelClient = {
     return signedPost('activate-device', { device_name: deviceName() });
   },
 
+  /**
+   * One-use ticket for the renewal flow (Fase 2): `response.data.ticket`.
+   * Consumed by exactly one `POST` to the gestor (check or charge) — a fresh
+   * ticket must be requested before every such call, never reused.
+   */
+  renewalTicket(): Promise<PanelResponse> {
+    return signedPost('renewal-ticket', {});
+  },
+
   heartbeat(watching?: WatchingInfo | null): Promise<PanelResponse> {
     const fields: PanelData = {};
     if (watching === null) {

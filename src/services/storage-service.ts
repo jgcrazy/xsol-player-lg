@@ -516,6 +516,12 @@ export interface DeviceLinkState {
    * answer that says otherwise.
    */
   lockedStatus?: 'expired' | 'blocked';
+  /**
+   * When the gestor last answered `eligible:false` to a renewal check
+   * (`epoch ms`), so the app does not hammer it again within 24h for a
+   * customer who is current or not a portal client.
+   */
+  renewalCheckNegativeAt?: number;
 }
 
 export const StorageService = {

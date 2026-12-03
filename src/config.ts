@@ -19,6 +19,12 @@ export const CONFIG = {
     PORTAL_URL: 'https://xsol.app.br',
     API_PREFIX: '/api/device/v1',
     REQUEST_TIMEOUT_MS: 15000,
+    // The renewal system ("gestor"): the customer's IPTV login/subscription
+    // validity, independent of this device's own activation on the panel
+    // above. Swap to 'https://tst.gestao.xyz' for staging.
+    GESTAO_BASE_URL: 'https://www.gestao.xyz',
+    GESTAO_REQUEST_TIMEOUT_MS: 10000,
+    RENEWAL_ACTIVATION_RECHECK_INTERVAL_MS: 5000,
     // The panel allows six registrations an hour per device; never loop on it.
     REGISTER_RETRY_MIN_MS: 60 * 1000,
     HEARTBEAT_INTERVAL_MS: 60 * 1000,

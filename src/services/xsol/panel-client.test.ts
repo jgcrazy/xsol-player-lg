@@ -301,6 +301,17 @@ describe('PanelClient endpoints', () => {
     expect(panel.signatureIsValid(call)).toBe(true);
   });
 
+  it('requests a one-use renewal ticket, signed like any other endpoint', async () => {
+    panel.signedReply = () => ({ status: 200, data: { success: true, ticket: 'tic_123', expires_in: 120 } });
+
+    const response = await PanelClient.renewalTicket();
+
+    const [call] = panel.signedCalls();
+    expect(call.path).toBe(`${API}/renewal-ticket`);
+    expect(panel.signatureIsValid(call)).toBe(true);
+    expect(response.data.ticket).toBe('tic_123');
+  });
+
   it('binds an account and saves a playlist with the panel field names', async () => {
     await PanelClient.bindAccount({ username: 'u1', password: 'p1', serverHost: 'http://host', manual: true });
     await PanelClient.savePlaylist('http://host/a');
