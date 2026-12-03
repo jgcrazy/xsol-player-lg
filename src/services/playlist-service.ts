@@ -69,7 +69,20 @@ function xtreamLivePlaylist(
   streams: XtreamLiveStream[],
 ): ParsedPlaylist {
   const categoryNames = new Map(categories.map(category => [category.id, category.name]));
-  const channels: Channel[] = streams.map(stream => ({
+  // As categorias aparecem na ordem do painel do servidor (get_live_categories), e NÃO
+  // na ordem em que surgem no get_live_streams. Ordena os streams pela posição da
+  // categoria, preservando a ordem original dos streams dentro de cada categoria. O
+  // tiebreak por índice é obrigatório: o sort do Chromium 53 (webOS 4) não é estável.
+  const categoryOrder = new Map(categories.map((category, index) => [category.id, index]));
+  const orderedStreams = streams
+    .map((stream, index) => ({
+      stream,
+      index,
+      cat: categoryOrder.get(stream.categoryId) ?? categories.length,
+    }))
+    .sort((a, b) => a.cat - b.cat || a.index - b.index)
+    .map(entry => entry.stream);
+  const channels: Channel[] = orderedStreams.map(stream => ({
     id: stream.epgChannelId || stream.streamId,
     name: stream.name || stream.streamId,
     logo: stream.icon,

@@ -621,6 +621,35 @@ http://host/series/u1/p1/301.mkv`);
     });
   });
 
+  it('ordena as categorias pela ordem do servidor (get_live_categories), nao pela ordem dos streams', async () => {
+    fetchTextMock.mockImplementation((url: string) => {
+      if (url.includes('action=get_live_categories')) {
+        // Painel manda Segunda (id 2) ANTES de Primeira (id 1).
+        return Promise.resolve(JSON.stringify([
+          { category_id: '2', category_name: 'Segunda' },
+          { category_id: '1', category_name: 'Primeira' },
+        ]));
+      }
+      if (url.includes('action=get_live_streams')) {
+        // Streams vem na ordem OPOSTA: Primeira (1) antes de Segunda (2).
+        return Promise.resolve(JSON.stringify([
+          { stream_id: 101, name: 'Canal Primeira', category_id: '1', tv_archive: 0 },
+          { stream_id: 202, name: 'Canal Segunda', category_id: '2', tv_archive: 0 },
+        ]));
+      }
+      if (url.includes('player_api.php')) {
+        return Promise.resolve(JSON.stringify({ server_info: { timezone: 'UTC' } }));
+      }
+      return Promise.resolve('#EXTM3U');
+    });
+
+    const channels = await PlaylistService.refresh();
+
+    // A ordem segue o painel (Segunda, Primeira), nao a dos streams (Primeira, Segunda).
+    expect(channels.map((c) => c.group)).toEqual(['Segunda', 'Primeira']);
+    expect(channels[0].name).toBe('Canal Segunda');
+  });
+
   it('uses the selected HLS output for Player API fallback URLs', async () => {
     storageMock.getPlaylists.mockReturnValue([
       { id: 'x', name: 'Acct', url: 'http://host:8080', source: 'xtream',
