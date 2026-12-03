@@ -62,7 +62,8 @@ export class RenewalOverlay {
     this.busy = false;
     this.screenState = 'awaitingPayment';
     this.message = null;
-    this.focus = 'close';
+    // Foco inicial no "Renovar agora" (sempre há ação ao abrir); sem ação, Fechar.
+    this.focus = this.hasActionButton() ? 'action' : 'close';
     this.confirmedAt = 0;
     if (!this.el) {
       this.el = document.createElement('div');
