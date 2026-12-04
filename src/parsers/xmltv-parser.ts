@@ -777,27 +777,35 @@ function parseTimestamp(value: string | undefined): ParsedTimestamp | null {
   let end = value.length;
   while (start < end && isSpace(value.charCodeAt(start))) start++;
   while (end > start && isSpace(value.charCodeAt(end - 1))) end--;
-  if (end - start < 14) return null;
+  // Seconds are optional in the XMLTV DTD (trailing parts may be omitted).
+  if (end - start < 12) return null;
+  const hasSeconds = end - start >= 14 && readDigits(value, start + 12, 2) >= 0;
 
   const year = readDigits(value, start, 4);
   const month = readDigits(value, start + 4, 2);
   const day = readDigits(value, start + 6, 2);
   const hour = readDigits(value, start + 8, 2);
   const minute = readDigits(value, start + 10, 2);
-  const second = readDigits(value, start + 12, 2);
+  const second = hasSeconds ? readDigits(value, start + 12, 2) : 0;
   if (year < 0 || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)
       || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
     return null;
   }
 
-  let cursor = start + 14;
+  let cursor = start + (hasSeconds ? 14 : 12);
   while (cursor < end && isSpace(value.charCodeAt(cursor))) cursor++;
   let offsetMinutes: number | null = null;
-  if (cursor < end) {
-    const sign = value.charCodeAt(cursor);
-    if ((sign !== 43 && sign !== 45) || cursor + 5 !== end) return null;
+  const sign = value.charCodeAt(cursor);
+  if (cursor < end && sign !== 43 && sign !== 45) {
+    const zone = value.slice(cursor, end).toUpperCase();
+    if (zone !== 'Z' && zone !== 'UTC' && zone !== 'GMT') return null;
+    offsetMinutes = 0;
+  } else if (cursor < end) {
+    // "+hhmm", or "+hh:mm" as some generators write it.
+    const colon = value.charCodeAt(cursor + 3) === 58 ? 1 : 0;
+    if (cursor + 5 + colon !== end) return null;
     const offsetHours = readDigits(value, cursor + 1, 2);
-    const offsetMins = readDigits(value, cursor + 3, 2);
+    const offsetMins = readDigits(value, cursor + 3 + colon, 2);
     if (offsetHours < 0 || offsetHours > 23 || offsetMins < 0 || offsetMins > 59) return null;
     offsetMinutes = (offsetHours * 60 + offsetMins) * (sign === 45 ? -1 : 1);
   }

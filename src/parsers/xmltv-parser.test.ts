@@ -389,3 +389,26 @@ describe('parseXMLTV past window', () => {
     expect(programmes['ch1'][0].description).toHaveLength(MAX_DESCRIPTION_CHARS);
   });
 });
+
+describe('parseXMLTV timestamp formats', () => {
+  const at = (start: string) => parseXMLTVWithStats(`<tv>
+    <channel id="ch1"><display-name>Ch1</display-name></channel>
+    <programme channel="ch1" start="${start}" stop="20240610140000 +0000"><title>t</title></programme>
+  </tv>`, { nowMs: Date.UTC(2024, 5, 10, 12) }).data.programmes['ch1']?.[0]?.start.toISOString();
+
+  it.each([
+    ['20240610120000 +0000', '2024-06-10T12:00:00.000Z'],
+    ['202406101200 +0000', '2024-06-10T12:00:00.000Z'],
+    ['20240610120000 +01:00', '2024-06-10T11:00:00.000Z'],
+    ['20240610120000 -0300', '2024-06-10T15:00:00.000Z'],
+    ['20240610120000Z', '2024-06-10T12:00:00.000Z'],
+    ['20240610120000 UTC', '2024-06-10T12:00:00.000Z'],
+    ['20240610120000', '2024-06-10T12:00:00.000Z'],
+  ])('reads %s', (start, expected) => {
+    expect(at(start)).toBe(expected);
+  });
+
+  it.each(['2024061012', '20240610120000 +1', '20240610120000 EST'])('rejects %s', (start) => {
+    expect(at(start)).toBeUndefined();
+  });
+});
