@@ -34,7 +34,10 @@ export interface XMLTVParseOptions {
 export const pastDaysIdKey = (id: string): string => `i:${id}`;
 export const pastDaysNameKey = (name: string): string => `n:${name.toLowerCase()}`;
 
-/** Start of the local day `days` days before `nowMs`: the oldest programme stop kept. */
+/**
+ * Oldest programme stop worth keeping: the start of the local day `days` back.
+ * Without catch-up that is today, which the live preview's day list shows.
+ */
 export function epgPastCutoff(nowMs: number, days: number): number {
   const day = new Date(nowMs - Math.max(0, days) * DAY_MS);
   day.setHours(0, 0, 0, 0);

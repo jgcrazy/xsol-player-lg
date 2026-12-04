@@ -518,7 +518,7 @@ class EpgServiceImpl {
       return false;
     }
     const narrowed = filterParsedEpg(state.data, filter);
-    if (narrowed.changed) this.setState(source.url, { ...state, data: narrowed.data });
+    if (narrowed.data !== state.data) this.setState(source.url, { ...state, data: narrowed.data });
     return true;
   }
 
@@ -932,6 +932,8 @@ function filterParsedEpg(
   data: ParsedEpg,
   filter: SourceFilter | null,
 ): { data: ParsedEpg; changed: boolean } {
+  // `changed`: the saved record no longer matches (worth a rewrite); `data` can
+  // still be a new object when shows merely aired since it was saved.
   if (!filter) return { data, changed: false };
   const accepted = new Set(filter.ids);
   for (const id in data.channels) {
@@ -942,6 +944,7 @@ function filterParsedEpg(
   const channels = data.channels;
   const programmes: Record<string, Programme[]> = {};
   let changed = false;
+  let trimmedAny = false;
   const now = Date.now();
   const todayCutoff = epgPastCutoff(now, 0);
   for (const id in data.programmes) {
@@ -954,11 +957,14 @@ function filterParsedEpg(
       data.programmes[id],
       days > 0 ? epgPastCutoff(now, days) : todayCutoff,
     );
-    if (trimmed !== data.programmes[id]) changed = true;
-    if (trimmed.length) programmes[id] = trimmed;
+    // Days that rolled out of the window since the save are dropped in memory
+    // only: a rewrite on every boot would cost more than the bytes it saves.
+    if (trimmed.truncated) changed = true;
+    if (trimmed.list !== data.programmes[id]) trimmedAny = true;
+    if (trimmed.list.length) programmes[id] = trimmed.list;
   }
   return {
-    data: changed ? {
+    data: changed || trimmedAny ? {
       channels,
       programmes,
       channelCatalogComplete: data.channelCatalogComplete,
@@ -983,24 +989,31 @@ function pastDaysFor(
   return days;
 }
 
-/** Drops what ended before `cutoff` and caps descriptions; same array when nothing changes. */
-function trimProgrammes(list: Programme[], cutoff: number): Programme[] {
-  let changed = false;
+/**
+ * Drops what ended before `cutoff` and caps descriptions (a cache saved before
+ * the cap); the same array when nothing changes.
+ */
+function trimProgrammes(
+  list: Programme[],
+  cutoff: number,
+): { list: Programme[]; truncated: boolean } {
+  let dropped = false;
+  let truncated = false;
   const kept: Programme[] = [];
   for (const programme of list) {
     if (programme.stop.getTime() < cutoff) {
-      changed = true;
+      dropped = true;
       continue;
     }
     const description = truncateDescription(programme.description);
     if (description !== programme.description) {
-      changed = true;
+      truncated = true;
       kept.push({ ...programme, description });
     } else {
       kept.push(programme);
     }
   }
-  return changed ? kept : list;
+  return { list: dropped || truncated ? kept : list, truncated };
 }
 
 function matchesAnyChannelName(channel: EpgChannel, names: ReadonlySet<string>): boolean {

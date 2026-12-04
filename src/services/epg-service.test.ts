@@ -1101,4 +1101,23 @@ describe('EpgService channel pre-filter', () => {
     expect(EpgService.findChannelId(channels[1])).toBeNull();
     expect(EpgService.getNowPlaying(EpgService.findChannelId(channels[0])!)?.title).toBe('A');
   });
+
+  it('drops days that left the window since the save without rewriting the cache', async () => {
+    const cached = parsed('a', 'Alpha', 'Now');
+    cached.programmes.a.unshift(prog({ title: 'Aired', start: h(-48), stop: h(-47) }));
+    cached.channelCatalogComplete = true;
+    vi.mocked(getCachedEpg).mockResolvedValue({
+      url: 'http://a', timestamp: NOON, data: cached,
+      filter: { ids: ['a'], names: ['alpha'], pastDays: [] },
+    });
+
+    await EpgService.load([source('http://a', ['a'])], [
+      channel({ id: 'a', name: 'Alpha', playlistIds: ['a'] }),
+    ]);
+
+    expect(setCachedEpg).not.toHaveBeenCalled();
+    expect(fetchMaybeGzipText).not.toHaveBeenCalled();
+    const id = EpgService.findChannelId(channel({ id: 'a', name: 'Alpha', playlistIds: ['a'] }))!;
+    expect(EpgService.programmes[id].map(p => p.title)).toEqual(['Now']);
+  });
 });
