@@ -439,6 +439,7 @@ export class EpgGrid {
     const programmeSizeKey = [
       this.selectedChannelIdx,
       this.selectedDay,
+      EpgService.descriptionsRevision,
       programmes.length,
       programmes[0]?.start.getTime() ?? '',
       programmes[programmes.length - 1]?.start.getTime() ?? '',

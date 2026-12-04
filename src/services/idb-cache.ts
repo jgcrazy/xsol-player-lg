@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import type { Channel, EpgSource, ParsedEpg } from '../types';
+import type { Channel, EpgSource, ParsedEpg, Programme } from '../types';
 import { createLogger } from '../utils/logger';
 import {
   CACHE_META_STORE as META_STORE,
@@ -95,6 +95,54 @@ export interface CachedEpgEntry {
   data: ParsedEpg;
   /** Channel filter the entry was parsed with; absent means the whole feed. */
   filter?: CachedEpgFilter | null;
+  /**
+   * Set when the descriptions were saved apart (`data` has them empty): the
+   * timestamp their buckets carry. Absent on records that keep them inline.
+   */
+  descriptionsAt?: number;
+}
+
+/** Per XMLTV channel id: programme start times and their descriptions. */
+export type EpgDescriptionBucket = Record<string, [number[], string[]]>;
+
+// The guide record is read whole, on the main thread, at every boot; half of
+// it was descriptions. They live in small records read one at a time later.
+export const EPG_DESCRIPTION_BUCKETS = 32;
+
+export function epgDescriptionBucket(channelId: string): number {
+  let hash = 0;
+  for (let i = 0; i < channelId.length; i++) {
+    hash = (hash * 31 + channelId.charCodeAt(i)) | 0;
+  }
+  return (hash >>> 0) % EPG_DESCRIPTION_BUCKETS;
+}
+
+function descriptionBucketKey(url: string, bucket: number): string {
+  return `${url}#descriptions:${String(bucket)}`;
+}
+
+function splitDescriptions(data: ParsedEpg): {
+  data: ParsedEpg;
+  buckets: Map<number, EpgDescriptionBucket>;
+} {
+  const programmes: Record<string, Programme[]> = {};
+  const buckets = new Map<number, EpgDescriptionBucket>();
+  for (const id in data.programmes) {
+    const starts: number[] = [];
+    const texts: string[] = [];
+    programmes[id] = data.programmes[id].map((programme) => {
+      if (!programme.description) return programme;
+      starts.push(programme.start.getTime());
+      texts.push(programme.description);
+      return { ...programme, description: '' };
+    });
+    if (!starts.length) continue;
+    const bucket = epgDescriptionBucket(id);
+    let entry = buckets.get(bucket);
+    if (!entry) buckets.set(bucket, entry = {});
+    entry[id] = [starts, texts];
+  }
+  return { data: { ...data, programmes }, buckets };
 }
 
 export interface CachedCatalogEntry<T = unknown> {
@@ -1059,23 +1107,55 @@ export async function getCachedEpg(url: string): Promise<CachedEpgEntry | null> 
     timestamp: finiteNumber(raw.timestamp, raw.updatedAt),
     data: raw.data as ParsedEpg,
     filter: raw.filter as CachedEpgFilter | null | undefined,
+    ...(typeof raw.descriptionsAt === 'number' ? { descriptionsAt: raw.descriptionsAt } : {}),
   };
 }
 
+/**
+ * Saves the guide with its descriptions in separate buckets. Pass
+ * `keepDescriptionsAt` when `data` has none loaded (a cache served without
+ * them yet): the buckets already saved under that timestamp stay valid.
+ */
 export async function setCachedEpg(
   url: string,
   data: ParsedEpg,
   filter?: CachedEpgFilter | null,
   timestamp = Date.now(),
   refreshIntervalMs: number | null = CONFIG.DEFAULT_EPG_REFRESH_INTERVAL_MS,
+  keepDescriptionsAt?: number,
 ): Promise<void> {
+  const expiresAt = refreshIntervalMs === null ? null : timestamp + refreshIntervalMs;
+  const split = keepDescriptionsAt === undefined ? splitDescriptions(data) : null;
+  const descriptionsAt = keepDescriptionsAt ?? timestamp;
   await putRaw(EPG_STORE, {
     url,
     timestamp,
-    data,
+    data: split ? split.data : data,
     filter,
-    expiresAt: refreshIntervalMs === null ? null : timestamp + refreshIntervalMs,
+    descriptionsAt,
+    expiresAt,
   });
+  if (!split) return;
+  for (const [bucket, descriptions] of split.buckets) {
+    // A bucket left from an older save carries another timestamp and is ignored.
+    await putRaw(EPG_STORE, {
+      url: descriptionBucketKey(url, bucket),
+      timestamp: descriptionsAt,
+      descriptions,
+      expiresAt,
+    });
+  }
+}
+
+/** One bucket of descriptions, or null when missing or saved with another guide. */
+export async function getCachedEpgDescriptions(
+  url: string,
+  bucket: number,
+  descriptionsAt: number,
+): Promise<EpgDescriptionBucket | null> {
+  const raw = await readRaw(EPG_STORE, descriptionBucketKey(url, bucket));
+  if (!raw || raw.timestamp !== descriptionsAt) return null;
+  return (raw.descriptions as EpgDescriptionBucket | undefined) ?? null;
 }
 
 export async function clearCachedEpg(): Promise<void> {

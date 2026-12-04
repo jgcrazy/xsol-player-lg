@@ -12,7 +12,9 @@ import {
   flushCacheWrites,
   getCacheUsage,
   getCachedCatalog,
+  epgDescriptionBucket,
   getCachedEpg,
+  getCachedEpgDescriptions,
   getCachedPlaylist,
   getCachedStreamMime,
   getCachedChannelHealth,
@@ -494,5 +496,68 @@ describe('idb-cache', () => {
     const usage = await getCacheUsage();
     expect(usage.categories.subtitle.entries).toBe(1);
     expect(usage.total.entries).toBe(1);
+  });
+});
+
+describe('idb-cache EPG descriptions', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await clearAllCachedData();
+  });
+
+  const start = new Date('2024-06-01T12:00:00Z');
+  const guide = () => ({
+    channels: { ch1: { name: 'Ch1', icon: '' } },
+    programmes: {
+      ch1: [
+        { start, stop: new Date(start.getTime() + 3600_000), title: 't1',
+          description: 'Synopsis 1', category: '', icon: '' },
+        { start: new Date(start.getTime() + 3600_000), stop: new Date(start.getTime() + 7200_000),
+          title: 't2', description: '', category: '', icon: '' },
+      ],
+    },
+  });
+
+  it('saves the guide without its descriptions and keeps them in a bucket', async () => {
+    const data = guide();
+    await setCachedEpg('http://host/epg', data, null, 1000);
+
+    const cached = await getCachedEpg('http://host/epg');
+    expect(cached?.descriptionsAt).toBe(1000);
+    expect(cached?.data.programmes.ch1.map(p => [p.title, p.description]))
+      .toEqual([['t1', ''], ['t2', '']]);
+    expect(await getCachedEpgDescriptions('http://host/epg', epgDescriptionBucket('ch1'), 1000))
+      .toEqual({ ch1: [[start.getTime()], ['Synopsis 1']] });
+    // The guide in memory keeps its descriptions.
+    expect(data.programmes.ch1[0].description).toBe('Synopsis 1');
+  });
+
+  it('keeps the saved buckets when the guide is rewritten without descriptions loaded', async () => {
+    await setCachedEpg('http://host/epg', guide(), null, 1000);
+    const cached = await getCachedEpg('http://host/epg');
+
+    await setCachedEpg('http://host/epg', cached!.data, null, 1000, null, cached!.descriptionsAt);
+
+    expect((await getCachedEpg('http://host/epg'))?.descriptionsAt).toBe(1000);
+    expect(await getCachedEpgDescriptions('http://host/epg', epgDescriptionBucket('ch1'), 1000))
+      .toEqual({ ch1: [[start.getTime()], ['Synopsis 1']] });
+  });
+
+  it('ignores a bucket saved with another guide', async () => {
+    await setCachedEpg('http://host/epg', guide(), null, 1000);
+
+    expect(await getCachedEpgDescriptions('http://host/epg', epgDescriptionBucket('ch1'), 2000))
+      .toBeNull();
+  });
+
+  it('still reads a guide saved with its descriptions inline', async () => {
+    const db = await openPersistenceDb();
+    const tx = db!.transaction('epg-cache', 'readwrite');
+    tx.objectStore('epg-cache').put({ url: 'http://host/old', timestamp: 1000, data: guide() });
+    await transactionDone(tx);
+
+    const cached = await getCachedEpg('http://host/old');
+    expect(cached?.descriptionsAt).toBeUndefined();
+    expect(cached?.data.programmes.ch1[0].description).toBe('Synopsis 1');
   });
 });

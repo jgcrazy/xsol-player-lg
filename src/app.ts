@@ -812,6 +812,8 @@ class App {
         EpgService.reset();
       }
       const epgChannels = PlaylistService.getEpgEligibleChannels();
+      // Descriptions of a cached guide arrive a moment after it; redraw what shows them.
+      EpgService.onDescriptionsLoaded = () => this.refreshEpgDependentViews();
       if (epgSources.length) {
         await EpgService.restoreCached(epgSources, epgChannels);
       }

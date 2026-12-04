@@ -94,6 +94,9 @@ export const CONFIG = {
     // otherwise retains hundreds of MB, which a 1 GB TV cannot survive.
     MAX_RETAINED_PROGRAMMES: 120_000,
     GRID_CLOCK_INTERVAL_MS: 60_000,     // open guide re-renders so LIVE/aired follow the clock
+    // Cached descriptions load after the boot settles, one small bucket per step.
+    DESCRIPTION_LOAD_DELAY_MS: 1500,
+    DESCRIPTION_LOAD_STEP_MS: 30,
     // Visibility and mapping edits arrive one per keypress; coalesce them.
     CHANNEL_CHANGE_RELOAD_DELAY: 2000,
   },

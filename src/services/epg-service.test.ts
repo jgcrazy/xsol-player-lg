@@ -19,7 +19,12 @@ const {
   parseXMLTVMock: vi.fn(),
 }));
 
-vi.mock('./idb-cache', () => ({ getCachedEpg: vi.fn(), setCachedEpg: vi.fn(async () => {}) }));
+vi.mock('./idb-cache', () => ({
+  EPG_DESCRIPTION_BUCKETS: 32,
+  getCachedEpg: vi.fn(),
+  getCachedEpgDescriptions: vi.fn(async () => null),
+  setCachedEpg: vi.fn(async () => {}),
+}));
 vi.mock('./storage-service', () => ({
   StorageService: {
     getEpgRefreshIntervalMs: epgRefreshIntervalMock,
@@ -56,7 +61,7 @@ vi.mock('../parsers/xmltv-parser', async (importOriginal) => {
 });
 
 import { EpgService } from './epg-service';
-import { getCachedEpg, setCachedEpg } from './idb-cache';
+import { getCachedEpg, getCachedEpgDescriptions, setCachedEpg } from './idb-cache';
 import { parseXMLTVWithStats } from '../parsers/xmltv-parser';
 import { fetchMaybeGzipText } from '../utils/fetch-helper';
 import type { Channel, EpgSource, ParsedEpg, Programme } from '../types';
@@ -1014,6 +1019,7 @@ describe('EpgService channel pre-filter', () => {
       { ids: ['a'], names: ['alpha'], pastDays: [] },
       NOON - CONFIG.DEFAULT_EPG_REFRESH_INTERVAL_MS + 1000,
       CONFIG.DEFAULT_EPG_REFRESH_INTERVAL_MS,
+      undefined, // an inline-description record: the rewrite splits them out
     );
     const cachedData = vi.mocked(setCachedEpg).mock.calls[0][1];
     expect(Object.keys(cachedData.channels)).toEqual(['a', 'b']);
@@ -1119,5 +1125,74 @@ describe('EpgService channel pre-filter', () => {
     expect(fetchMaybeGzipText).not.toHaveBeenCalled();
     const id = EpgService.findChannelId(channel({ id: 'a', name: 'Alpha', playlistIds: ['a'] }))!;
     expect(EpgService.programmes[id].map(p => p.title)).toEqual(['Now']);
+  });
+});
+
+describe('EpgService descriptions saved apart', () => {
+  const cachedSplit = () => {
+    const data = parsed('a', 'Alpha', 'Cached');
+    data.channelCatalogComplete = true;
+    return {
+      url: 'http://a', timestamp: NOON, data,
+      filter: { ids: ['a'], names: ['alpha'], pastDays: [] }, descriptionsAt: NOON,
+    };
+  };
+  const alpha = channel({ id: 'a', name: 'Alpha', playlistIds: ['a'] });
+
+  beforeEach(() => {
+    EpgService.reset();
+    EpgService.onDescriptionsLoaded = null;
+    vi.mocked(getCachedEpgDescriptions).mockImplementation(async (_url, _bucket, at) =>
+      at === NOON ? { a: [[h(-1).getTime()], ['Desc A']] } : null);
+  });
+
+  it('serves the guide at once and fills the descriptions in afterwards', async () => {
+    vi.mocked(getCachedEpg).mockResolvedValue(cachedSplit());
+    const loaded = vi.fn();
+    EpgService.onDescriptionsLoaded = loaded;
+
+    await EpgService.restoreCached([source('http://a', ['a'])], [alpha]);
+    const id = EpgService.findChannelId(alpha)!;
+    expect(EpgService.getNowPlaying(id)?.description).toBe('');
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(EpgService.getNowPlaying(id)?.description).toBe('Desc A');
+    expect(loaded).toHaveBeenCalledTimes(1);
+    expect(setCachedEpg).not.toHaveBeenCalled();
+  });
+
+  it('reaches the time-shifted copy of a source with a time correction', async () => {
+    vi.mocked(getCachedEpg).mockResolvedValue(cachedSplit());
+
+    await EpgService.restoreCached([{ ...source('http://a', ['a']), offsetMinutes: 60 }], [alpha]);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    const id = EpgService.findChannelId(alpha)!;
+    expect(EpgService.getNowPlaying(id)?.start.getTime()).toBe(h(0).getTime());
+    expect(EpgService.getNowPlaying(id)?.description).toBe('Desc A');
+  });
+
+  it('keeps the saved buckets when a narrowed filter rewrites the guide', async () => {
+    const cached = cachedSplit();
+    cached.filter = { ids: ['a', 'b'], names: ['alpha', 'bravo'], pastDays: [] };
+    vi.mocked(getCachedEpg).mockResolvedValue(cached);
+
+    await EpgService.restoreCached([source('http://a', ['a'])], [alpha]);
+
+    expect(setCachedEpg).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(setCachedEpg).mock.calls[0][5]).toBe(NOON);
+  });
+
+  it('does not lay old descriptions over a guide downloaded meanwhile', async () => {
+    vi.mocked(getCachedEpg).mockResolvedValue({ ...cachedSplit(), timestamp: NOON - 7 * 3600_000 });
+    parseXMLTVMock.mockReturnValue(parsed('a', 'Alpha', 'Fresh'));
+
+    await EpgService.load([source('http://a', ['a'])], [alpha]);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    const now = EpgService.getNowPlaying(EpgService.findChannelId(alpha)!);
+    expect(now?.title).toBe('Fresh');
+    expect(now?.description).toBe('');
   });
 });

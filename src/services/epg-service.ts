@@ -17,7 +17,13 @@ import {
 import { createLogger } from '../utils/logger';
 import { EpgTimeIndex } from '../utils/epg-time-index';
 import { CONFIG } from '../config';
-import { getCachedEpg, setCachedEpg } from './idb-cache';
+import {
+  EPG_DESCRIPTION_BUCKETS,
+  getCachedEpg,
+  getCachedEpgDescriptions,
+  setCachedEpg,
+} from './idb-cache';
+import type { EpgDescriptionBucket } from './idb-cache';
 import type { CachedEpgFilter } from './idb-cache';
 import { ChannelCustomizationService } from './channel-customization';
 import { channelKey } from '../utils/channel';
@@ -30,6 +36,8 @@ interface SourceState {
   timestamp: number;
   needsRefresh: boolean;
   mappingIndex?: PreparedEpgMappingSearchEntry[];
+  /** Descriptions still in their cache buckets, saved under this timestamp. */
+  pendingDescriptionsAt?: number;
 }
 
 /** The playlist channels a source is parsed down to. */
@@ -84,6 +92,16 @@ class EpgServiceImpl {
   private pendingWork: Promise<unknown> | null = null;
   private revision = 0;
   private mappingRevisionValue = 0;
+
+  /** Called once cached descriptions have been loaded into the guide. */
+  onDescriptionsLoaded: (() => void) | null = null;
+  private descriptionLoad: Promise<void> | null = null;
+  private descriptionsRevisionValue = 0;
+
+  /** Bumps when descriptions arrive after the guide itself (row heights change). */
+  get descriptionsRevision(): number {
+    return this.descriptionsRevisionValue;
+  }
 
   get mappingRevision(): number {
     return this.mappingRevisionValue;
@@ -546,6 +564,9 @@ class EpgServiceImpl {
       data: filtered.data,
       timestamp: cached.timestamp,
       needsRefresh: !hasTzField || !hasChannelCatalog || !covered,
+      ...(cached.descriptionsAt !== undefined
+        ? { pendingDescriptionsAt: cached.descriptionsAt }
+        : {}),
     });
     const fresh = (refreshIntervalMs === null || age < refreshIntervalMs)
       && hasTzField
@@ -558,6 +579,8 @@ class EpgServiceImpl {
         serializeFilter(filter),
         cached.timestamp,
         refreshIntervalMs,
+        // Not loaded yet: the buckets saved with the record stay its descriptions.
+        cached.descriptionsAt,
       );
     }
     if (fresh) {
@@ -567,12 +590,93 @@ class EpgServiceImpl {
     return fresh ? 'fresh' : 'stale';
   }
 
+  /**
+   * Fills in descriptions a cached guide was served without, one small bucket
+   * at a time, so no single read holds the screen. Each step re-checks the
+   * source: a fresh download or a reset in the meantime ends it.
+   */
+  private loadPendingDescriptions(): void {
+    if (this.descriptionLoad) return;
+    let pending = false;
+    for (const state of this.states.values()) {
+      if (state.pendingDescriptionsAt !== undefined) pending = true;
+    }
+    if (!pending) return;
+    this.descriptionLoad = this.runDescriptionLoad()
+      .catch((err: unknown) => log.warn('Loading cached descriptions failed:', err))
+      .then(() => {
+        this.descriptionLoad = null;
+        this.loadPendingDescriptions();
+      });
+  }
+
+  private async runDescriptionLoad(): Promise<void> {
+    await wait(CONFIG.EPG.DESCRIPTION_LOAD_DELAY_MS);
+    let applied = false;
+    for (const url of Array.from(this.states.keys())) {
+      const descriptionsAt = this.states.get(url)?.pendingDescriptionsAt;
+      if (descriptionsAt === undefined) continue;
+      for (let bucket = 0; bucket < EPG_DESCRIPTION_BUCKETS; bucket++) {
+        const descriptions = await getCachedEpgDescriptions(url, bucket, descriptionsAt);
+        const state = this.states.get(url);
+        if (state?.pendingDescriptionsAt !== descriptionsAt) break;
+        if (descriptions && this.applyDescriptions(url, state.data, descriptions)) applied = true;
+        await wait(CONFIG.EPG.DESCRIPTION_LOAD_STEP_MS);
+      }
+      const state = this.states.get(url);
+      if (state?.pendingDescriptionsAt === descriptionsAt) delete state.pendingDescriptionsAt;
+    }
+    if (!applied) return;
+    this.descriptionsRevisionValue++;
+    this.onDescriptionsLoaded?.();
+  }
+
+  private applyDescriptions(
+    url: string,
+    data: ParsedEpg,
+    bucket: EpgDescriptionBucket,
+  ): boolean {
+    let applied = false;
+    for (const id in bucket) {
+      const list = data.programmes[id];
+      if (!list) continue;
+      const [starts, texts] = bucket[id];
+      const byStart = new Map<number, string>();
+      for (let i = 0; i < starts.length; i++) byStart.set(starts[i], texts[i]);
+      for (const programme of list) {
+        if (programme.description) continue;
+        const text = byStart.get(programme.start.getTime());
+        if (text) {
+          programme.description = text;
+          applied = true;
+        }
+      }
+      this.copyDescriptionsToShifted(this.channelKey(url, id), list);
+    }
+    return applied;
+  }
+
+  /** Offset copies were cloned before the descriptions arrived; same order, same length. */
+  private copyDescriptionsToShifted(key: string, list: Programme[]): void {
+    const copies = [this.programmes[key]];
+    for (const derived of this.derivedOffsets.values()) {
+      if (derived.baseId === key) copies.push(this.programmes[derived.id]);
+    }
+    for (const copy of copies) {
+      if (!copy || copy === list || copy.length !== list.length) continue;
+      for (let i = 0; i < copy.length; i++) {
+        if (!copy[i].description) copy[i].description = list[i].description;
+      }
+    }
+  }
+
   private publish(revision: number, onPublished?: () => void): void {
     if (revision !== this.revision) return;
     this.rebuildIndexes();
     this.loaded = this.sources.length > 0;
     this.mappingRevisionValue++;
     onPublished?.();
+    this.loadPendingDescriptions();
   }
 
   private async fetchSource(
@@ -856,6 +960,10 @@ function covers(cached: CachedEpgFilter | null | undefined, wanted: SourceFilter
   const kept = new Map(cached.pastDays);
   for (const [key, days] of wanted.pastDays) if ((kept.get(key) ?? 0) < days) return false;
   return true;
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function sameSourceList(current: EpgSource[], next: EpgSource[]): boolean {
