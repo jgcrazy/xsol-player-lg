@@ -1046,3 +1046,64 @@ describe('EpgGrid click pointer activation', () => {
     expect(measure).toHaveBeenCalledOnce();
   });
 });
+
+describe('EpgGrid stays consistent while the guide changes under it', () => {
+  const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+  const shownTitles = () => Array.from(container.querySelectorAll('.epg-prog-title span'))
+    .map(item => item.textContent);
+
+  beforeEach(() => grid.render());
+
+  it('keeps the chosen date when a refresh adds earlier days', () => {
+    grid.handleAction('right'); // channels -> programmes
+    grid.handleAction('up'); // programmes -> dates
+    grid.handleAction('right'); // tomorrow
+    expect(shownTitles()).toContain('Tomorrow AM');
+
+    state.programmes = {
+      ...state.programmes,
+      'Chan B': [{ ...prog(9, 0, 10, 0, 'Old'), start: new Date(Y, M, D - 2, 9), stop: new Date(Y, M, D - 2, 10) }],
+    };
+    grid.render();
+
+    expect(shownTitles()).toContain('Tomorrow AM');
+  });
+
+  it('marks an aired programme as replayable only when catch-up can play it', () => {
+    expect(container.querySelector('.epg-replay-glyph')).toBeNull();
+
+    state.channels[0].catchupSource = 'http://host/a?utc={utc}';
+    grid.render();
+
+    expect(container.querySelector('.epg-replay-glyph')).not.toBeNull();
+  });
+
+  it('drops an OK whose archive answer arrives after the focus moved on', async () => {
+    Object.assign(state.channels[0], {
+      catchupSource: 'x', catchupAccountId: 'acc', catchupStreamId: '1',
+    });
+    let answer!: (value: null) => void;
+    archiveMock.load.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    grid.handleAction('right'); // focus the aired 'Morning'
+    grid.handleAction('select');
+    grid.handleAction('down'); // the user moves on before the panel answers
+
+    answer(null);
+    await flush();
+
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('still plays the aired programme when the archive check fails', async () => {
+    Object.assign(state.channels[0], {
+      catchupSource: 'x', catchupAccountId: 'acc', catchupStreamId: '1',
+    });
+    archiveMock.load.mockRejectedValue(new Error('timeout'));
+    grid.handleAction('right');
+    grid.handleAction('select');
+    await flush();
+
+    expect(onSelect).toHaveBeenCalledWith(0, expect.objectContaining({ title: 'Morning' }),
+      expect.anything());
+  });
+});

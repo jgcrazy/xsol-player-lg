@@ -117,6 +117,8 @@ class App {
   private epgRefreshTimer: ReturnType<typeof setTimeout> | null = null;
   private epgRefreshIntervalMs: number | null | undefined;
   private epgChannelReloadTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Re-renders the open guide so LIVE / aired / "today" follow the clock. */
+  private epgClockTimer: ReturnType<typeof setInterval> | null = null;
 
   async init(): Promise<void> {
     const done = log.time('init');
@@ -928,6 +930,7 @@ class App {
     } else if (name !== this.viewStack[this.viewStack.length - 1]) {
       this.viewStack = [name];
     }
+    this.syncEpgClock(name);
 
     // The docked tab bar shows on the section views and hides on the full-screen
     // player / EPG (and the loading splash), which render edge-to-edge.
@@ -1094,13 +1097,9 @@ class App {
     this.epgGrid.focusChannel(this.player.getCurrentIndex());
     this.showView('epg');
     this.epgGrid.render();
-    const renderEpg = () => {
-      this.refreshEpgDependentViews();
-      this.epgGrid.render();
-    };
-    EpgService.refresh(renderEpg).then(() => {
-      renderEpg();
-    });
+    EpgService.refresh(() => this.refreshEpgDependentViews())
+      .then(() => this.refreshEpgDependentViews())
+      .catch(err => log.error('EPG refresh on open failed:', err));
   }
 
   private refreshEpgDependentViews(): void {
@@ -1108,6 +1107,25 @@ class App {
     this.channelList.render();
     this.livePreview.refresh();
     void this.search.refreshPrograms();
+    // New guide data under an open grid: what OK acts on must match the screen.
+    if (this.isEpgOpen()) this.epgGrid.render(false);
+  }
+
+  private isEpgOpen(): boolean {
+    return this.viewStack[this.viewStack.length - 1] === 'epg';
+  }
+
+  private syncEpgClock(view: ViewName): void {
+    if (view === 'epg') {
+      if (this.epgClockTimer === null) {
+        this.epgClockTimer = setInterval(() => {
+          if (this.isEpgOpen()) this.epgGrid.render(false);
+        }, CONFIG.EPG.GRID_CLOCK_INTERVAL_MS);
+      }
+    } else if (this.epgClockTimer !== null) {
+      clearInterval(this.epgClockTimer);
+      this.epgClockTimer = null;
+    }
   }
 
   private openReminderManager(origin: 'settings' | 'epg'): void {

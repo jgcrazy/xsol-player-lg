@@ -59,7 +59,12 @@ export class EpgGrid {
   private filterFocus: FilterFocus = 'group';
   private searchQuery = '';
   private selectedDay = 0;
+  /** The selected day as a date: the index shifts when the guide gains or loses days. */
+  private selectedDayMs = NaN;
   private dayInitialized = false;
+  private dateOptions: Date[] = [];
+  private dateOptionsSource: unknown = null;
+  private renderedDateOptions: Date[] | null = null;
   private focusCol: FocusCol = 'channels';
   private focusProg = 0;
   private resumePrompt = new CatchupResumePrompt();
@@ -130,6 +135,7 @@ export class EpgGrid {
   resetDay(): void {
     this.dayInitialized = false;
     this.selectedDay = 0;
+    this.dateOptionsSource = null;
     this.focusProg = 0;
   }
 
@@ -170,6 +176,14 @@ export class EpgGrid {
   }
 
   private getDateOptions(): Date[] {
+    // Recomputed per guide revision, not per key press: it walks every EPG channel.
+    if (this.dateOptionsSource === EpgService.programmes) return this.dateOptions;
+    this.dateOptionsSource = EpgService.programmes;
+    this.dateOptions = this.computeDateOptions();
+    return this.dateOptions;
+  }
+
+  private computeDateOptions(): Date[] {
     // Day columns span the earliest..latest program START. Using start (not
     // stop) means a program that merely runs past midnight doesn't add an
     // empty day column for the day it spills into — it belongs to its start day.
@@ -402,13 +416,20 @@ export class EpgGrid {
       if (!this.dayInitialized) {
         this.selectedDay = this.findTodayIndex(dateOptions);
         this.dayInitialized = true;
+      } else if (dateOptions !== this.renderedDateOptions) {
+        const kept = dateOptions.findIndex(day => day.getTime() === this.selectedDayMs);
+        this.selectedDay = kept >= 0 ? kept : this.findTodayIndex(dateOptions);
       } else {
         this.selectedDay = Math.max(0, Math.min(this.selectedDay, dateOptions.length - 1));
       }
+      this.renderedDateOptions = dateOptions;
+      this.selectedDayMs = dateOptions[this.selectedDay].getTime();
     }
     const todayMs = startOfDisplayDay(new Date()).getTime();
     const programmes = this.getCurrentProgrammes();
     this.programmeCount = programmes.length;
+    // A refresh can shorten the day under the focus; keep it on a real row.
+    this.focusProg = Math.max(0, Math.min(this.focusProg, programmes.length - 1));
     const epgId = channel ? EpgService.findChannelId(channel) : null;
     const programmeSource = epgId ? EpgService.programmes[epgId] ?? null : null;
     if (programmeSource !== this.programmeSource) {
@@ -629,7 +650,7 @@ export class EpgGrid {
                            style="top:${this.programmeVirtualizer.getItemOffset(i)}px">
                         <div class="epg-prog-time-col">
                           <span class="epg-prog-time">${formatTime(p.start)}</span>
-                          <span class="epg-prog-dur">${state === 'past'
+                          <span class="epg-prog-dur">${catchupAvailable
                             ? raw(REPLAY_ICON)
                             : ''}<span>${formatDuration(stopMs - startMs)}</span></span>
                         </div>
@@ -896,6 +917,7 @@ export class EpgGrid {
     this.focusProg = idx;
     if (this.focusCol !== 'programmes') {
       this.focusCol = 'programmes';
+      this.container.querySelectorAll('.epg-channel-item.focused').forEach(el => el.classList.remove('focused'));
       this.container.querySelectorAll('.pane-focused').forEach(el => el.classList.remove('pane-focused'));
       this.container.querySelector('.epg-programmes-pane')?.classList.add('pane-focused');
     }
@@ -945,26 +967,32 @@ export class EpgGrid {
     const key = `${channel.catchupAccountId}:${channel.catchupStreamId}`;
     if (this.archiveLoadingKey === key) return;
     this.archiveLoadingKey = key;
-    void XtreamArchiveService.load(channel).then(() => {
+    XtreamArchiveService.load(channel).then(() => {
       if (this.archiveLoadingKey !== key) return;
       this.archiveLoadingKey = '';
       const selected = PlaylistService.channels[this.selectedChannelIdx];
       if (selected?.catchupAccountId === channel.catchupAccountId &&
-          selected.catchupStreamId === channel.catchupStreamId) {
+          selected.catchupStreamId === channel.catchupStreamId &&
+          this.isShown()) {
         this.render();
       }
+    }, (err: unknown) => {
+      // Unknown availability counts as available; the next selection retries.
+      if (this.archiveLoadingKey === key) this.archiveLoadingKey = '';
+      log.warn('Archive availability failed:', err);
     });
   }
 
-  private playSelectedProgramme(resumeSecs?: number): void {
-    const programmes = this.getCurrentProgrammes();
-    const prog = programmes[this.focusProg];
-    if (!prog) return;
+  private isShown(): boolean {
+    return !this.container.closest('.hidden');
+  }
+
+  private playProgramme(channelIndex: number, prog: Programme, resumeSecs?: number): void {
     const now = Math.floor(Date.now() / 1000);
     const progStart = Math.floor(prog.start.getTime() / 1000);
     const progStop = Math.floor(prog.stop.getTime() / 1000);
 
-    const channel = PlaylistService.channels[this.selectedChannelIdx];
+    const channel = PlaylistService.channels[channelIndex];
     let catchup: CatchupInfo | undefined;
     if (progStop <= now && channel &&
         XtreamArchiveService.isAvailable(channel, prog.start.getTime())) {
@@ -978,7 +1006,7 @@ export class EpgGrid {
         resumeSecs,
       };
     }
-    this.onChannelSelect(this.selectedChannelIdx, catchup, this.currentScope());
+    this.onChannelSelect(channelIndex, catchup, this.currentScope());
   }
 
   private async activateFocusedProgramme(): Promise<void> {
@@ -986,12 +1014,21 @@ export class EpgGrid {
     if (!prog) return;
     if (prog.start.getTime() > Date.now()) { this.toggleReminder(); return; }
 
-    const channel = PlaylistService.channels[this.selectedChannelIdx];
+    const channelIndex = this.selectedChannelIdx;
+    const channel = PlaylistService.channels[channelIndex];
     const isPast = prog.stop.getTime() <= Date.now();
     if (isPast && channel?.catchupAccountId && channel.catchupStreamId) {
-      const channelIndex = this.selectedChannelIdx;
-      await XtreamArchiveService.load(channel);
-      if (PlaylistService.channels[channelIndex] !== channel) return;
+      try {
+        await XtreamArchiveService.load(channel);
+      } catch (err) {
+        log.warn('Archive availability failed; trying the programme anyway:', err);
+      }
+      // The panel can be slow: if the user moved on or left the guide, the
+      // OK pressed back then must not play whatever is selected now.
+      if (PlaylistService.channels[channelIndex] !== channel
+        || this.selectedChannelIdx !== channelIndex
+        || this.getCurrentProgrammes()[this.focusProg] !== prog
+        || !this.isShown()) return;
       this.render();
     }
     if (isPast && channel?.catchupSource &&
@@ -1011,10 +1048,10 @@ export class EpgGrid {
       if (entry && !entry.completed) {
         // Partial entry — show resume prompt
         this.resumePrompt.show(prog.title, entry.position, {
-          onResume: () => { this.playSelectedProgramme(entry.position); },
+          onResume: () => { this.playProgramme(channelIndex, prog, entry.position); },
           onStartOver: () => {
             StorageService.clearCatchupProgress(chKey, startMs);
-            this.playSelectedProgramme();
+            this.playProgramme(channelIndex, prog);
           },
           onCancel: () => { /* leave EPG unchanged */ },
         });
@@ -1022,7 +1059,7 @@ export class EpgGrid {
       }
       // Completed or untouched — play from start (no prompt)
     }
-    this.playSelectedProgramme();
+    this.playProgramme(channelIndex, prog);
   }
 
   private toggleReminder(): void {
@@ -1205,7 +1242,8 @@ export class EpgGrid {
             this.filterFocus = 'search';
             this.render();
           }
-        } else if (this.focusCol === 'channels') {
+        } else if (this.focusCol === 'channels' && progCount > 0) {
+          // An empty day ("no data") has nothing to hold the focus ring.
           this.focusCol = 'programmes';
           this.focusProg = 0;
           this.render();
@@ -1244,7 +1282,7 @@ export class EpgGrid {
             this.focusProg = 0;
           }
         } else if (this.focusCol === 'programmes') {
-          this.moveProgrammeFocus(Math.min(progCount - 1, this.focusProg + 10));
+          if (progCount > 0) this.moveProgrammeFocus(Math.min(progCount - 1, this.focusProg + 10));
           break;
         }
         this.render();
