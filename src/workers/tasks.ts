@@ -54,6 +54,7 @@ export interface XMLTVWorkerRequest {
     channelNames?: string[];
     retainChannelCatalog?: boolean;
     maxProgrammes?: number;
+    pastDays?: [string, number][];
   };
 }
 

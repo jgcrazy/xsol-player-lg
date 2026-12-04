@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import {
+  MAX_DESCRIPTION_CHARS,
   parseXMLTVWithStats,
+  pastDaysIdKey,
+  pastDaysNameKey,
   XMLTVStreamParser,
 } from './xmltv-parser';
 
@@ -331,5 +334,58 @@ describe('parseXMLTV retention ceiling', () => {
 
     expect(stats.programmesKept).toBe(10);
     expect(stats.droppedBudget).toBe(0);
+  });
+});
+
+describe('parseXMLTV past window', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  // Mid-day local time, so "two days ago" and "today" never straddle a boundary.
+  const now = new Date(2024, 5, 10, 12, 0, 0).getTime();
+  const show = (id: string, startMs: number, desc = 'd') => `
+    <programme channel="${id}" start="${xmltvDate(new Date(startMs))}"
+               stop="${xmltvDate(new Date(startMs + 3600_000))}">
+      <title>t</title><desc>${desc}</desc>
+    </programme>`;
+  const xml = `<tv>
+    <channel id="ch1"><display-name>Ch1</display-name></channel>
+    <channel id="ch2"><display-name>Ch2</display-name></channel>
+    ${show('ch1', now - 2 * DAY)}${show('ch1', now - 3 * 3600_000)}${show('ch1', now)}
+    ${show('ch2', now - 2 * DAY)}${show('ch2', now - 3 * 3600_000)}${show('ch2', now)}
+  </tv>`;
+
+  it('keeps only today for a channel without catch-up, and its window for one with it', () => {
+    const { programmes } = parseXMLTVWithStats(xml, {
+      nowMs: now,
+      channelIds: new Set(['ch1', 'ch2']),
+      pastDays: new Map([[pastDaysIdKey('ch1'), 3]]),
+    }).data;
+
+    expect(programmes['ch1']).toHaveLength(3);
+    expect(programmes['ch2']).toHaveLength(2);
+  });
+
+  it('gives a channel matched by name the window keyed by its name', () => {
+    const { programmes } = parseXMLTVWithStats(xml, {
+      nowMs: now,
+      channelNames: new Set(['ch2']),
+      pastDays: new Map([[pastDaysNameKey('Ch2'), 3]]),
+    }).data;
+
+    expect(programmes['ch2']).toHaveLength(3);
+  });
+
+  it('keeps the full week for every channel when no window is given', () => {
+    const { programmes } = parseXMLTVWithStats(xml, { nowMs: now }).data;
+
+    expect(programmes['ch2']).toHaveLength(3);
+  });
+
+  it('caps long descriptions', () => {
+    const { programmes } = parseXMLTVWithStats(`<tv>
+      <channel id="ch1"><display-name>Ch1</display-name></channel>
+      ${show('ch1', now, 'x'.repeat(MAX_DESCRIPTION_CHARS + 50))}
+    </tv>`, { nowMs: now }).data;
+
+    expect(programmes['ch1'][0].description).toHaveLength(MAX_DESCRIPTION_CHARS);
   });
 });

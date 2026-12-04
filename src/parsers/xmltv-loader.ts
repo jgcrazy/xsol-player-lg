@@ -43,6 +43,7 @@ export async function fetchAndParseXMLTV(
         channelNames: options.channelNames ? Array.from(options.channelNames) : undefined,
         retainChannelCatalog: options.retainChannelCatalog,
         maxProgrammes: options.maxProgrammes,
+        pastDays: options.pastDays ? Array.from(options.pastDays) : undefined,
       },
     }, chunk => {
       if (chunk.kind === 'progress') {
@@ -490,6 +491,7 @@ function deserializeOptions(request: XMLTVWorkerRequest): XMLTVParseOptions {
     channelNames: request.options.channelNames
       ? new Set(request.options.channelNames)
       : undefined,
+    pastDays: request.options.pastDays ? new Map(request.options.pastDays) : undefined,
   };
 }
 

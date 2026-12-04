@@ -7,6 +7,13 @@ import type {
   Programme,
 } from '../types';
 import { fetchAndParseXMLTV } from '../parsers/xmltv-loader';
+import {
+  MAX_PAST_DAYS,
+  epgPastCutoff,
+  pastDaysIdKey,
+  pastDaysNameKey,
+  truncateDescription,
+} from '../parsers/xmltv-parser';
 import { createLogger } from '../utils/logger';
 import { EpgTimeIndex } from '../utils/epg-time-index';
 import { CONFIG } from '../config';
@@ -29,6 +36,8 @@ interface SourceState {
 interface SourceFilter {
   ids: Set<string>;
   names: Set<string>;
+  /** Catch-up window per channel id/name key; a channel absent keeps only today. */
+  pastDays: Map<string, number>;
 }
 
 type CacheRestoreResult = 'missing' | 'fresh' | 'stale';
@@ -563,6 +572,7 @@ class EpgServiceImpl {
         ? {
             channelIds: filter.ids,
             channelNames: filter.names,
+            pastDays: filter.pastDays,
             retainChannelCatalog: true,
             maxProgrammes: CONFIG.EPG.MAX_RETAINED_PROGRAMMES,
           }
@@ -683,18 +693,34 @@ class EpgServiceImpl {
     if (this.playlistChannels === null) return null;
     const ids = new Set<string>();
     const names = new Set<string>();
+    const pastDays = new Map<string, number>();
+    const keepPast = (key: string, days: number): void => {
+      if (days > (pastDays.get(key) ?? 0)) pastDays.set(key, days);
+    };
     for (const override of this.mappedChannelIds) {
       const mapped = this.splitChannelKey(override);
       if (mapped?.url === source.url) ids.add(mapped.id);
     }
     for (const channel of this.playlistChannels) {
+      // Past programmes only serve catch-up, so only its window is kept.
+      const days = channelPastDays(channel);
+      if (days > 0) {
+        const mapped = this.splitChannelKey(
+          ChannelCustomizationService.overrideFor(channelKey(channel))?.epgChannelId ?? '');
+        if (mapped?.url === source.url) keepPast(pastDaysIdKey(mapped.id), days);
+      }
       if (!sourceAppliesToChannel(source, channel)) continue;
       if (channel.id) ids.add(channel.id);
       // A rename keeps the source name, and findChannelId matches either one.
       if (channel.name) names.add(channel.name.toLowerCase());
       if (channel.sourceName) names.add(channel.sourceName.toLowerCase());
+      if (days > 0) {
+        if (channel.id) keepPast(pastDaysIdKey(channel.id), days);
+        if (channel.name) keepPast(pastDaysNameKey(channel.name), days);
+        if (channel.sourceName) keepPast(pastDaysNameKey(channel.sourceName), days);
+      }
     }
-    return { ids, names };
+    return { ids, names, pastDays };
   }
 
   private rebuildIndexes(): void {
@@ -804,6 +830,10 @@ function covers(cached: CachedEpgFilter | null | undefined, wanted: SourceFilter
   const names = new Set(cached.names);
   for (const id of wanted.ids) if (!ids.has(id)) return false;
   for (const name of wanted.names) if (!names.has(name)) return false;
+  // A cache without the field kept MAX_PAST_DAYS for every channel.
+  if (!cached.pastDays) return true;
+  const kept = new Map(cached.pastDays);
+  for (const [key, days] of wanted.pastDays) if ((kept.get(key) ?? 0) < days) return false;
   return true;
 }
 
@@ -831,7 +861,19 @@ function sameFilters(
 
 function sameFilter(current: SourceFilter | null, next: SourceFilter | null): boolean {
   if (!current || !next) return current === next;
-  return sameSet(current.ids, next.ids) && sameSet(current.names, next.names);
+  return sameSet(current.ids, next.ids) && sameSet(current.names, next.names)
+    && sameDays(current.pastDays, next.pastDays);
+}
+
+function sameDays(current: ReadonlyMap<string, number>, next: ReadonlyMap<string, number>): boolean {
+  if (current.size !== next.size) return false;
+  for (const [key, days] of next) if (current.get(key) !== days) return false;
+  return true;
+}
+
+function channelPastDays(channel: Channel): number {
+  if (!channel.catchupSource) return 0;
+  return channel.catchupDays > 0 ? Math.min(channel.catchupDays, MAX_PAST_DAYS) : MAX_PAST_DAYS;
 }
 
 function sameSet(current: ReadonlySet<string>, next: ReadonlySet<string>): boolean {
@@ -848,6 +890,7 @@ function serializeFilter(filter: SourceFilter | null): CachedEpgFilter | null {
   return filter && {
     ids: [...filter.ids],
     names: [...filter.names],
+    pastDays: [...filter.pastDays],
   };
 }
 
@@ -860,7 +903,8 @@ function filtersEqual(
     return false;
   }
   return cached.ids.every((id) => wanted.ids.has(id))
-    && cached.names.every((name) => wanted.names.has(name));
+    && cached.names.every((name) => wanted.names.has(name))
+    && !!cached.pastDays && sameDays(new Map(cached.pastDays), wanted.pastDays);
 }
 
 function filterParsedEpg(
@@ -876,13 +920,22 @@ function filterParsedEpg(
 
   const channels = data.channels;
   const programmes: Record<string, Programme[]> = {};
-  let keptProgrammeChannels = 0;
+  let changed = false;
+  const now = Date.now();
+  const todayCutoff = epgPastCutoff(now, 0);
   for (const id in data.programmes) {
-    if (!accepted.has(id)) continue;
-    programmes[id] = data.programmes[id];
-    keptProgrammeChannels++;
+    if (!accepted.has(id)) {
+      changed = true;
+      continue;
+    }
+    const days = pastDaysFor(id, data.channels[id], filter.pastDays);
+    const trimmed = trimProgrammes(
+      data.programmes[id],
+      days > 0 ? epgPastCutoff(now, days) : todayCutoff,
+    );
+    if (trimmed !== data.programmes[id]) changed = true;
+    if (trimmed.length) programmes[id] = trimmed;
   }
-  const changed = keptProgrammeChannels !== Object.keys(data.programmes).length;
   return {
     data: changed ? {
       channels,
@@ -893,6 +946,40 @@ function filterParsedEpg(
     } : data,
     changed,
   };
+}
+
+function pastDaysFor(
+  id: string,
+  channel: EpgChannel | undefined,
+  pastDays: ReadonlyMap<string, number>,
+): number {
+  let days = pastDays.get(pastDaysIdKey(id)) ?? 0;
+  if (channel) {
+    for (const name of [channel.name, ...(channel.aliases ?? [])]) {
+      days = Math.max(days, pastDays.get(pastDaysNameKey(name)) ?? 0);
+    }
+  }
+  return days;
+}
+
+/** Drops what ended before `cutoff` and caps descriptions; same array when nothing changes. */
+function trimProgrammes(list: Programme[], cutoff: number): Programme[] {
+  let changed = false;
+  const kept: Programme[] = [];
+  for (const programme of list) {
+    if (programme.stop.getTime() < cutoff) {
+      changed = true;
+      continue;
+    }
+    const description = truncateDescription(programme.description);
+    if (description !== programme.description) {
+      changed = true;
+      kept.push({ ...programme, description });
+    } else {
+      kept.push(programme);
+    }
+  }
+  return changed ? kept : list;
 }
 
 function matchesAnyChannelName(channel: EpgChannel, names: ReadonlySet<string>): boolean {

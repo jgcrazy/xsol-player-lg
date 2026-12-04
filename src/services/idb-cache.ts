@@ -85,6 +85,8 @@ export interface CacheUsageSummary {
 export interface CachedEpgFilter {
   ids: string[];
   names: string[];
+  /** Per-channel past window; absent on caches that kept MAX_PAST_DAYS for all. */
+  pastDays?: [string, number][];
 }
 
 export interface CachedEpgEntry {

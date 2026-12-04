@@ -6,6 +6,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const BUFFER_COMPACT_THRESHOLD = 256 * 1024;
 const TARGET_TAGS = new Set(['channel', 'programme']);
 const MAX_RETAINED_DISPLAY_NAMES = 4;
+/** Past kept when no per-channel catch-up window is given (unfiltered parse). */
+export const MAX_PAST_DAYS = 7;
+// The grid shows ~200 characters and the OSD a few lines; full texts were half the cache.
+export const MAX_DESCRIPTION_CHARS = 300;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
@@ -19,6 +23,26 @@ export interface XMLTVParseOptions {
   retainChannelCatalog?: boolean;
   /** Stop retaining programmes past this many; unlimited when absent. */
   maxProgrammes?: number;
+  /**
+   * Days of past programmes worth keeping per channel (its catch-up window),
+   * keyed `pastDaysIdKey(id)` or `pastDaysNameKey(name)`. A channel absent from
+   * the map keeps only today. Absent option: every channel keeps MAX_PAST_DAYS.
+   */
+  pastDays?: ReadonlyMap<string, number>;
+}
+
+export const pastDaysIdKey = (id: string): string => `i:${id}`;
+export const pastDaysNameKey = (name: string): string => `n:${name.toLowerCase()}`;
+
+/** Start of the local day `days` days before `nowMs`: the oldest programme stop kept. */
+export function epgPastCutoff(nowMs: number, days: number): number {
+  const day = new Date(nowMs - Math.max(0, days) * DAY_MS);
+  day.setHours(0, 0, 0, 0);
+  return day.getTime();
+}
+
+export function truncateDescription(text: string): string {
+  return text.length > MAX_DESCRIPTION_CHARS ? text.slice(0, MAX_DESCRIPTION_CHARS) : text;
 }
 
 export interface XMLTVRecordSink {
@@ -86,7 +110,10 @@ export class XMLTVStreamParser {
   private readonly programmesBeforeDeclaration = new Set<string>();
   /** Ids the filter accepts: the configured ids plus name-matched channels. */
   private readonly acceptedIds: Set<string> | null;
+  private readonly nowMs: number;
+  /** Past cutoff for channels without their own catch-up window. */
   private readonly minTime: number;
+  private readonly minTimeById = new Map<string, number>();
   private readonly maxTime: number;
   private readonly maxProgrammes: number;
   private tzOffsetMinutes: number | null = null;
@@ -97,7 +124,8 @@ export class XMLTVStreamParser {
     private readonly sink?: XMLTVRecordSink,
   ) {
     const now = options.nowMs ?? Date.now();
-    this.minTime = now - 7 * DAY_MS;
+    this.nowMs = now;
+    this.minTime = options.pastDays ? epgPastCutoff(now, 0) : now - MAX_PAST_DAYS * DAY_MS;
     this.maxTime = now + 7 * DAY_MS;
     this.maxProgrammes = options.maxProgrammes ?? Number.POSITIVE_INFINITY;
     const { channelIds, channelNames } = options;
@@ -263,6 +291,7 @@ export class XMLTVStreamParser {
         this.acceptedIds.add(id);
       }
     }
+    this.rememberPastWindow(id, displayNames);
     const retainedNames = retainDisplayNames(displayNames, this.options.channelNames);
     const names = copyStrings(retainedNames.length ? retainedNames : [id]);
     const icon = copyString(readElementAttribute(body, 'icon', 'src') ?? '');
@@ -274,6 +303,22 @@ export class XMLTVStreamParser {
     if (this.sink) this.sink.channel(id, channel);
     else this.channels[id] = channel;
     this.stats.channelsKept++;
+  }
+
+  private rememberPastWindow(id: string, displayNames: string[]): void {
+    const pastDays = this.options.pastDays;
+    if (!pastDays?.size) return;
+    let days = pastDays.get(pastDaysIdKey(id)) ?? 0;
+    for (const name of displayNames) days = Math.max(days, pastDays.get(pastDaysNameKey(name)) ?? 0);
+    if (days > 0) this.minTimeById.set(id, epgPastCutoff(this.nowMs, days));
+  }
+
+  private minTimeFor(id: string): number {
+    const known = this.minTimeById.get(id);
+    if (known !== undefined) return known;
+    // A programme can precede its <channel>: only the id can say its window then.
+    const days = this.options.pastDays?.get(pastDaysIdKey(id)) ?? 0;
+    return days > 0 ? epgPastCutoff(this.nowMs, days) : this.minTime;
   }
 
   private handleProgramme(element: ElementRange): void {
@@ -302,7 +347,7 @@ export class XMLTVStreamParser {
       this.stats.skippedDate++;
       return;
     }
-    if (stop.time < this.minTime || start.time > this.maxTime) {
+    if (stop.time < this.minTimeFor(channelId) || start.time > this.maxTime) {
       this.stats.skippedRange++;
       return;
     }
@@ -320,7 +365,7 @@ export class XMLTVStreamParser {
     const body = this.buffer.slice(element.bodyStart, element.bodyEnd);
     const [title, description, category, icon] = copyStrings([
       readElementText(body, 'title'),
-      readElementText(body, 'desc'),
+      truncateDescription(readElementText(body, 'desc')),
       readElementText(body, 'category'),
       readElementAttribute(body, 'icon', 'src') ?? '',
     ]);

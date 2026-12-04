@@ -36,8 +36,9 @@ vi.mock('./channel-customization', () => ({
     epgChannelIdsFor: epgChannelIdsForMock,
   },
 }));
-vi.mock('../parsers/xmltv-parser', () => {
+vi.mock('../parsers/xmltv-parser', async (importOriginal) => {
   return {
+    ...await importOriginal<typeof import('../parsers/xmltv-parser')>(),
     parseXMLTVWithStats: vi.fn((xml: string, options?: unknown) => {
       const data = parseXMLTVMock(xml, options) as ParsedEpg | undefined;
       const kept = Object.values(data?.programmes ?? {}).reduce((n, list) => n + list.length, 0);
@@ -985,7 +986,7 @@ describe('EpgService channel pre-filter', () => {
     parseXMLTVMock.mockReturnValue(parsed('a', 'Alpha', 'Fresh'));
     await EpgService.load([source('http://a', ['a'])], channels);
     expect(vi.mocked(setCachedEpg).mock.calls[0][2]).toEqual({
-      ids: ['a', 'b'], names: ['alpha', 'bravo'],
+      ids: ['a', 'b'], names: ['alpha', 'bravo'], pastDays: [],
     });
 
     EpgService.reset();
@@ -1010,7 +1011,7 @@ describe('EpgService channel pre-filter', () => {
     expect(setCachedEpg).toHaveBeenCalledWith(
       'http://a',
       expect.anything(),
-      { ids: ['a'], names: ['alpha'] },
+      { ids: ['a'], names: ['alpha'], pastDays: [] },
       NOON - CONFIG.DEFAULT_EPG_REFRESH_INTERVAL_MS + 1000,
       CONFIG.DEFAULT_EPG_REFRESH_INTERVAL_MS,
     );
@@ -1046,4 +1047,34 @@ describe('EpgService channel pre-filter', () => {
       const id = EpgService.findChannelId(channel({ id: 'a', name: 'Alpha', playlistIds: ['a'] }));
       expect(EpgService.getProgrammeAtStart(id!, h(-1).getTime())?.title).toBe('Cached');
     });
+
+  it('asks the parser for past programmes only on catch-up channels, for their window', async () => {
+    parseXMLTVMock.mockReturnValue(parsed('a', 'Alpha', 'Fresh'));
+
+    await EpgService.load([source('http://a', ['a'])], [
+      channel({ id: 'a', name: 'Alpha', playlistIds: ['a'], catchupSource: 'x', catchupDays: 2 }),
+      channel({ id: 'b', name: 'Bravo', playlistIds: ['a'] }),
+    ]);
+
+    expect(vi.mocked(setCachedEpg).mock.calls[0][2]?.pastDays).toEqual([
+      ['i:a', 2], ['n:alpha', 2],
+    ]);
+  });
+
+  it('trims a cache saved with the old week-long past instead of downloading again', async () => {
+    const cached = parsed('a', 'Alpha', 'Now');
+    cached.programmes.a.unshift(prog({ title: 'Old', start: h(-48), stop: h(-47) }));
+    cached.channelCatalogComplete = true;
+    vi.mocked(getCachedEpg).mockResolvedValue({
+      url: 'http://a', timestamp: NOON, data: cached, filter: { ids: ['a'], names: ['alpha'] },
+    });
+
+    await EpgService.load([source('http://a', ['a'])], [
+      channel({ id: 'a', name: 'Alpha', playlistIds: ['a'] }),
+    ]);
+
+    expect(fetchMaybeGzipText).not.toHaveBeenCalled();
+    const rewritten = vi.mocked(setCachedEpg).mock.calls[0][1];
+    expect(rewritten.programmes.a.map(p => p.title)).toEqual(['Now']);
+  });
 });
