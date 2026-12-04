@@ -208,10 +208,11 @@ class EpgServiceImpl {
       && sameFilters(this.appliedFilters, filters)) {
       return;
     }
+    const previousFilters = this.appliedFilters;
     this.appliedFilters = filters;
     const revision = ++this.revision;
     await Promise.all(this.sources.map((source) =>
-      this.loadSource(source, revision, onDataPublished)));
+      this.loadSource(source, revision, onDataPublished, previousFilters.get(source.url))));
     if (revision !== this.revision) return;
     this.publish(revision);
   }
@@ -488,7 +489,9 @@ class EpgServiceImpl {
     source: EpgSource,
     revision: number,
     onDataPublished?: () => void,
+    previousFilter?: SourceFilter | null,
   ): Promise<void> {
+    if (this.narrowInMemory(source, previousFilter)) return;
     let cached: CacheRestoreResult = 'missing';
     try {
       cached = await this.restoreCachedSource(source, revision);
@@ -499,6 +502,24 @@ class EpgServiceImpl {
     if (cached === 'stale') this.publish(revision, onDataPublished);
     const filter = this.filterFor(source);
     await this.fetchSource(source, filter, revision, onDataPublished);
+  }
+
+  /**
+   * A channel edit or playlist refresh that only narrows the filter is served
+   * from the guide already in memory: re-reading (and rewriting) the whole
+   * cached record would freeze the screen for a change that needs no new data.
+   * The cache keeps its wider filter, which still covers the new one.
+   */
+  private narrowInMemory(source: EpgSource, previousFilter: SourceFilter | null | undefined): boolean {
+    const state = this.states.get(source.url);
+    if (!state || state.needsRefresh || previousFilter === undefined) return false;
+    const filter = this.filterFor(source);
+    if (!filter || isEmptyFilter(filter) || !covers(serializeFilter(previousFilter), filter)) {
+      return false;
+    }
+    const narrowed = filterParsedEpg(state.data, filter);
+    if (narrowed.changed) this.setState(source.url, { ...state, data: narrowed.data });
+    return true;
   }
 
   private async restoreCachedSource(

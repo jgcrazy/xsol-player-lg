@@ -1077,4 +1077,28 @@ describe('EpgService channel pre-filter', () => {
     const rewritten = vi.mocked(setCachedEpg).mock.calls[0][1];
     expect(rewritten.programmes.a.map(p => p.title)).toEqual(['Now']);
   });
+
+  it('serves a narrowed filter from memory without touching the cache', async () => {
+    const both = parsed('a', 'Alpha', 'A');
+    const extra = parsed('b', 'Bravo', 'B');
+    both.channels.b = extra.channels.b;
+    both.programmes.b = extra.programmes.b;
+    parseXMLTVMock.mockReturnValue(both);
+    const channels = [
+      channel({ id: 'a', name: 'Alpha', playlistIds: ['a'] }),
+      channel({ id: 'b', name: 'Bravo', playlistIds: ['a'] }),
+    ];
+    await EpgService.load([source('http://a', ['a'])], channels);
+    vi.mocked(getCachedEpg).mockClear();
+    vi.mocked(setCachedEpg).mockClear();
+    vi.mocked(fetchMaybeGzipText).mockClear();
+
+    await EpgService.load([source('http://a', ['a'])], channels.slice(0, 1));
+
+    expect(getCachedEpg).not.toHaveBeenCalled();
+    expect(setCachedEpg).not.toHaveBeenCalled();
+    expect(fetchMaybeGzipText).not.toHaveBeenCalled();
+    expect(EpgService.findChannelId(channels[1])).toBeNull();
+    expect(EpgService.getNowPlaying(EpgService.findChannelId(channels[0])!)?.title).toBe('A');
+  });
 });
