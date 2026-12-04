@@ -650,6 +650,29 @@ http://host/series/u1/p1/301.mkv`);
     expect(channels[0].name).toBe('Canal Segunda');
   });
 
+  it('ordena os canais dentro da categoria pelo num do painel', async () => {
+    fetchTextMock.mockImplementation((url: string) => {
+      if (url.includes('action=get_live_categories')) {
+        return Promise.resolve(JSON.stringify([{ category_id: '1', category_name: 'Alpha' }]));
+      }
+      if (url.includes('action=get_live_streams')) {
+        return Promise.resolve(JSON.stringify([
+          { stream_id: 1, num: 3, name: 'ch3', category_id: '1' },
+          { stream_id: 2, num: 1, name: 'ch1', category_id: '1' },
+          { stream_id: 3, num: 2, name: 'ch2', category_id: '1' },
+        ]));
+      }
+      if (url.includes('player_api.php')) {
+        return Promise.resolve(JSON.stringify({ server_info: { timezone: 'UTC' } }));
+      }
+      return Promise.resolve('#EXTM3U');
+    });
+
+    const channels = await PlaylistService.refresh();
+
+    expect(channels.map((c) => c.name)).toEqual(['ch1', 'ch2', 'ch3']);
+  });
+
   it('uses the selected HLS output for Player API fallback URLs', async () => {
     storageMock.getPlaylists.mockReturnValue([
       { id: 'x', name: 'Acct', url: 'http://host:8080', source: 'xtream',

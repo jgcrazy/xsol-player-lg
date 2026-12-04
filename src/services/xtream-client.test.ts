@@ -151,6 +151,7 @@ describe('XtreamClient live archive metadata', () => {
         directSource: 'http://host/direct/10',
         archive: true,
         archiveDurationDays: 7,
+        num: 0,
       },
       {
         streamId: '11',
@@ -161,6 +162,7 @@ describe('XtreamClient live archive metadata', () => {
         directSource: '',
         archive: false,
         archiveDurationDays: 0,
+        num: 0,
       },
     ]);
     expect(fetchTextMock).toHaveBeenCalledWith(

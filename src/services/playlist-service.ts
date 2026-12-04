@@ -79,8 +79,11 @@ function xtreamLivePlaylist(
       stream,
       index,
       cat: categoryOrder.get(stream.categoryId) ?? categories.length,
+      // Dentro da categoria vale o `num` do painel (o que os outros apps usam);
+      // sem `num` vira Infinity, e Infinity - Infinity = NaN cai no tiebreak.
+      num: stream.num || Infinity,
     }))
-    .sort((a, b) => a.cat - b.cat || a.index - b.index)
+    .sort((a, b) => a.cat - b.cat || a.num - b.num || a.index - b.index)
     .map(entry => entry.stream);
   const channels: Channel[] = orderedStreams.map(stream => ({
     id: stream.epgChannelId || stream.streamId,

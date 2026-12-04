@@ -61,6 +61,8 @@ export interface XtreamLiveStream {
   directSource: string;
   archive: boolean;
   archiveDurationDays: number;
+  /** Panel position (`num`); 0 when the panel omits it. */
+  num?: number;
 }
 
 export interface XtreamLiveCatalogResult {
@@ -202,6 +204,7 @@ function parseLiveStreams(value: unknown): XtreamLiveStream[] {
       archive: stream.tv_archive === 1 || stream.tv_archive === '1'
         || stream.tv_archive === true,
       archiveDurationDays: Math.max(0, toNumber(stream.tv_archive_duration)),
+      num: toNumber(stream.num),
     }))
     .filter(stream => stream.streamId !== '');
 }
