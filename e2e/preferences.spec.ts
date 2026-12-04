@@ -76,10 +76,15 @@ test('a card opens its option pane, and Back returns to the cards', async ({ pag
   await expect(page.locator('#view-prefs')).toBeVisible();
   await expect(page.locator('#view-settings')).toBeHidden();
 
-  // The card that is not available yet does nothing.
-  await page.locator('.prefs-card[data-card-id="cloud"]').click({ force: true });
+  // Cloud sync is a switch in place, on by default: it opens no pane, and
+  // with no portal account linked it says it is waiting for one.
+  const cloud = page.locator('.prefs-card[data-card-id="cloud"]');
+  await expect(page.locator('#prefs-value-cloud')).toHaveText('On · waiting for account link');
+  await cloud.click();
   await expect(page.locator('#view-prefs')).toBeVisible();
-  await expect(page.locator('#prefs-value-cloud')).toHaveText('Coming soon');
+  await expect(page.locator('#prefs-value-cloud')).toHaveText('Disabled');
+  await cloud.click();
+  await expect(page.locator('#prefs-value-cloud')).toHaveText('On · waiting for account link');
 });
 
 test('the stream pane shows a panel access by name only: no server address, no account fields', async ({ page }) => {
