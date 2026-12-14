@@ -1222,6 +1222,27 @@ describe('Player VOD mode', () => {
     expect(player.isVod()).toBe(false); // stop() cleared VOD state
   });
 
+  it('stores the series name, season and episode with an episode resume point only', () => {
+    const video = fakeVideo(1800);
+    player.init(video);
+    player.playVod(req({
+      itemId: 'e1', kind: 'episode', seriesName: 'Alpha', searchMeta: { season: 2, episode: 5 },
+    }));
+    video.currentTime = 300;
+    player.handleAction('back');
+    expect(StorageService.setResume).toHaveBeenLastCalledWith(expect.objectContaining({
+      itemId: 'e1', seriesName: 'Alpha', season: 2, episode: 5,
+    }));
+
+    player.playVod(req({ searchMeta: { season: 1, episode: 1 } }));
+    video.currentTime = 300;
+    player.handleAction('back');
+    const movie = vi.mocked(StorageService.setResume).mock.lastCall![0];
+    expect(movie.itemId).toBe('10');
+    expect(movie).not.toHaveProperty('season');
+    expect(movie).not.toHaveProperty('seriesName');
+  });
+
   it('stores the remaining episode queue with the resume point', () => {
     const video = fakeVideo(1800);
     player.init(video);

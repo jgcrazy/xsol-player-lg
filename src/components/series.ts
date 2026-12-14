@@ -264,6 +264,7 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
       subtitles: ep.subtitles,
       searchMeta: { season: ep.season, episode: ep.episode },
       watchlistOwner: { kind: 'series', itemId: series.seriesId },
+      seriesName: series.name || undefined,
     };
   }
 
@@ -307,7 +308,7 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
       const seriesId = r.watchlistOwner.itemId;
       try {
         const info = await loadSeriesInfo(a, seriesId, this.requestSignal ?? undefined);
-        const series = { accountId: a.id, seriesId, name: '', poster: r.poster, rating: '', categoryId: '' };
+        const series = { accountId: a.id, seriesId, name: r.seriesName ?? '', poster: r.poster, rating: '', categoryId: '' };
         queue = this.episodesAfter(r.itemId, series, info);
       } catch (err) {
         log.warn('Next-episode queue unavailable', err);
@@ -325,6 +326,8 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
       subtitles: [],
       episodeQueue: queue,
       watchlistOwner: r.watchlistOwner,
+      seriesName: r.seriesName,
+      searchMeta: r.season !== undefined && r.episode !== undefined ? { season: r.season, episode: r.episode } : undefined,
     });
   }
 

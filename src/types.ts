@@ -507,6 +507,10 @@ export interface ResumeEntry {
   updatedAt: number;  // epoch ms, for recency ordering
   episodeQueue?: VodQueueItem[];
   watchlistOwner?: WatchlistOwner;
+  // Episodes only: what the account page shows (sent to the panel separately from name).
+  seriesName?: string;
+  season?: number;
+  episode?: number;
 }
 
 // Structured metadata for online subtitle search (passed from Xtream catalog to player).
@@ -550,6 +554,7 @@ export interface VodQueueItem {
   subtitles: SidecarSubtitle[];
   searchMeta?: SearchMeta;
   watchlistOwner?: WatchlistOwner;
+  seriesName?: string;
 }
 
 export interface WatchlistOwner {

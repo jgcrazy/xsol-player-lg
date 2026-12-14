@@ -643,7 +643,7 @@ export class Player {
     if (!v || !el) return null;
     const dur = Number.isFinite(el.duration) ? el.duration : 0;
     if (dur <= 0) return null; // metadata not loaded yet — currentTime is 0/unknown; don't clobber the stored point
-    return {
+    const entry: ResumeEntry = {
       accountId: v.accountId, kind: v.kind, itemId: v.itemId,
       name: v.title, poster: v.poster, ext: extFromUrl(v.url),
       position, duration: dur,
@@ -651,6 +651,12 @@ export class Player {
       episodeQueue: v.episodeQueue,
       watchlistOwner: v.watchlistOwner,
     };
+    if (v.kind === 'episode') {
+      if (v.seriesName) entry.seriesName = v.seriesName;
+      if (v.searchMeta?.season !== undefined) entry.season = v.searchMeta.season;
+      if (v.searchMeta?.episode !== undefined) entry.episode = v.searchMeta.episode;
+    }
+    return entry;
   }
 
   private saveCatchupProgress(opts?: { completed?: boolean }): void {

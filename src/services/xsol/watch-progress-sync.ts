@@ -12,9 +12,11 @@ interface ServerItem {
   item_type: ResumeKind;
   item_id: string;
   series_id: string | null;
+  season?: number | null;
+  episode?: number | null;
   position_sec: number;
   duration_sec: number;
-  meta: { name?: unknown; poster?: unknown; ext?: unknown } | null;
+  meta: { name?: unknown; poster?: unknown; ext?: unknown; series_name?: unknown } | null;
   completed: boolean;
   updated_at: number;
 }
@@ -47,6 +49,12 @@ function toItem(entry: ResumeEntry): Record<string, unknown> {
     meta: { name: entry.name, poster: entry.poster, ext: entry.ext },
   };
   if (entry.watchlistOwner) item.series_id = entry.watchlistOwner.itemId;
+  if (entry.kind === 'episode') {
+    // The account page reads these; name stays as is because other TVs draw the tile from it.
+    if (entry.season !== undefined) item.season = entry.season;
+    if (entry.episode !== undefined) item.episode = entry.episode;
+    if (entry.seriesName) (item.meta as Record<string, unknown>).series_name = entry.seriesName;
+  }
   return item;
 }
 
@@ -77,6 +85,14 @@ function applyServerItem(accountId: string, item: ServerItem): void {
   };
   if (!entry.name) return;
   if (local?.episodeQueue) entry.episodeQueue = local.episodeQueue;
+  if (kind === 'episode') {
+    const seriesName = text(meta?.series_name) || local?.seriesName;
+    if (seriesName) entry.seriesName = seriesName;
+    const season = typeof item.season === 'number' ? item.season : local?.season;
+    const episode = typeof item.episode === 'number' ? item.episode : local?.episode;
+    if (season !== undefined) entry.season = season;
+    if (episode !== undefined) entry.episode = episode;
+  }
   if (local?.watchlistOwner) entry.watchlistOwner = local.watchlistOwner;
   else if (kind === 'episode' && item.series_id) entry.watchlistOwner = { kind: 'series', itemId: String(item.series_id) };
   StorageService.setResume(entry);

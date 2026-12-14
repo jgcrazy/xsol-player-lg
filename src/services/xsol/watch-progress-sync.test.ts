@@ -119,6 +119,50 @@ describe('WatchProgressSync', () => {
     expect(post.mock.calls.map(call => (call[0] as unknown[]).length)).toEqual([0, 50, 10]);
   });
 
+  it('sends the series name, season and episode of an episode, and none of them for a movie', async () => {
+    WatchProgressSync.setEnabled(true);
+    WatchProgressSync.track(entry({ seriesName: 'Alpha', season: 2, episode: 5 }));
+    WatchProgressSync.track(entry({
+      kind: 'episode', itemId: '77', watchlistOwner: { kind: 'series', itemId: '5' },
+      seriesName: 'Alpha', season: 2, episode: 5,
+    }));
+
+    await WatchProgressSync.sync(ACCOUNT);
+    const [movie, episode] = post.mock.calls[0][0] as Record<string, unknown>[];
+    expect(movie).not.toHaveProperty('season');
+    expect(movie).not.toHaveProperty('episode');
+    expect(movie.meta).toEqual({ name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv' });
+    expect(episode).toMatchObject({
+      season: 2, episode: 5,
+      meta: { name: 'Filme exemplo', poster: 'p.jpg', ext: 'mkv', series_name: 'Alpha' },
+    });
+  });
+
+  it('keeps the series name, season and episode the panel sends, and the local ones when it omits them', async () => {
+    WatchProgressSync.setEnabled(true);
+    StorageService.setResume(entry({
+      kind: 'episode', itemId: '8', position: 600, updatedAt: 1_000_000, seriesName: 'Bravo', season: 1, episode: 2,
+    }));
+    post.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        success: true, sync: true,
+        items: [
+          serverItem({
+            item_id: '4', item_type: 'episode', series_id: '5', season: 3, episode: 7,
+            meta: { name: 'S03E07 - Ep', poster: 'p.jpg', ext: 'mkv', series_name: 'Alpha' },
+          }),
+          serverItem({ item_id: '8', item_type: 'episode', series_id: '6' }),
+        ],
+      },
+    });
+
+    await WatchProgressSync.sync(ACCOUNT);
+
+    expect(StorageService.getResume(ACCOUNT, 'episode', '4')).toMatchObject({ seriesName: 'Alpha', season: 3, episode: 7 });
+    expect(StorageService.getResume(ACCOUNT, 'episode', '8')).toMatchObject({ seriesName: 'Bravo', season: 1, episode: 2 });
+  });
+
   it('merges the panel\'s set: newer wins, completed clears, and local extras survive', async () => {
     WatchProgressSync.setEnabled(true);
     StorageService.setResume(entry({ itemId: '1', position: 600, updatedAt: 7_000_000 }));

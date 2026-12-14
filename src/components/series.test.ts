@@ -341,6 +341,8 @@ describe('Series detail', () => {
       itemId: 'e1', accountId: 'x1', kind: 'episode', resumeSecs: 0,
       url: 'http://host:8080/series/u/p/e1.mp4',
       title: expect.stringContaining('S1E1'),
+      seriesName: 'Series One',
+      searchMeta: expect.objectContaining({ season: 1, episode: 1 }),
       watchlistOwner: { kind: 'series', itemId: 's1' },
       episodeQueue: [
         expect.objectContaining({
@@ -474,6 +476,7 @@ describe('Series detail', () => {
     storageMock.getResumeList.mockReturnValue([{
       accountId: 'x1', kind: 'episode', itemId: 'e1', name: 'S1E1 - One', poster: '', ext: 'mp4',
       position: 450, duration: 1500, updatedAt: 1, watchlistOwner: { kind: 'series', itemId: 's1' },
+      seriesName: 'Alpha', season: 1, episode: 1,
     }]);
     const { view, handlers } = await openWith();
     view.handleAction('select');
@@ -481,7 +484,11 @@ describe('Series detail', () => {
     expect(catalogMock.loadSeriesInfo).toHaveBeenCalledWith(account, 's1', expect.anything());
     expect(handlers.onPlayVod).toHaveBeenCalledWith(expect.objectContaining({
       itemId: 'e1',
-      episodeQueue: [expect.objectContaining({ itemId: 'e2', title: 'S2E1 — Two', url: 'http://host:8080/series/u/p/e2.mkv' })],
+      seriesName: 'Alpha',
+      searchMeta: { season: 1, episode: 1 },
+      episodeQueue: [expect.objectContaining({
+        itemId: 'e2', title: 'Alpha — S2E1 — Two', seriesName: 'Alpha', url: 'http://host:8080/series/u/p/e2.mkv',
+      })],
     }));
   });
 
