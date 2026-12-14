@@ -9,6 +9,9 @@ import { PLAY_ICON, watchlistIcon } from './icons';
 import { showToast } from './toast';
 import { t } from '../i18n';
 import { VirtualList } from '../utils/virtual-list';
+import { createLogger } from '../utils/logger';
+
+const log = createLogger('Series');
 
 const RESUME_ID_PREFIX = 'resume:';
 const EPISODE_GAP = 16;
@@ -122,7 +125,7 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
 
   protected openTile(series: SeriesItem): void {
     if (series.seriesId.indexOf(RESUME_ID_PREFIX) === 0) {
-      this.playResume(series.seriesId.slice(RESUME_ID_PREFIX.length));
+      void this.playResume(series.seriesId.slice(RESUME_ID_PREFIX.length));
       return;
     }
     void this.openDetail(series);
@@ -245,6 +248,7 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
 
   private episodeLabel(series: SeriesItem, ep: Episode): string {
     const code = `S${ep.season}E${ep.episode}`;
+    if (!series.name) return ep.title ? `${code} — ${ep.title}` : code;
     return ep.title ? `${series.name} — ${code} — ${ep.title}` : `${series.name} — ${code}`;
   }
 
@@ -263,8 +267,7 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
     };
   }
 
-  private episodesAfter(episodeId: string, series: SeriesItem): VodQueueItem[] {
-    const info = this.currentInfo;
+  private episodesAfter(episodeId: string, series: SeriesItem, info = this.currentInfo): VodQueueItem[] {
     if (!info) return [];
     const episodes = info.seasons.reduce<Episode[]>(
       (all, season) => all.concat(info.episodesBySeason[season] ?? []), []);
@@ -293,10 +296,24 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
   // A Continue-rail tile carries only the resume entry (episode id + composed
   // label + poster + stored container extension), not the owning series, so it
   // resumes the episode directly using the stored ext (falling back to mp4).
-  private playResume(episodeId: string): void {
+  private async playResume(episodeId: string): Promise<void> {
     const a = this.account;
     const r = this.resume.find((e) => e.itemId === episodeId);
     if (!a || !r) return;
+    let queue = r.episodeQueue;
+    // Progress synced from another screen arrives without the queue; rebuild it
+    // so the episode still rolls into the next one.
+    if (!queue && r.watchlistOwner?.kind === 'series') {
+      const seriesId = r.watchlistOwner.itemId;
+      try {
+        const info = await loadSeriesInfo(a, seriesId, this.requestSignal ?? undefined);
+        const series = { accountId: a.id, seriesId, name: '', poster: r.poster, rating: '', categoryId: '' };
+        queue = this.episodesAfter(r.itemId, series, info);
+      } catch (err) {
+        log.warn('Next-episode queue unavailable', err);
+      }
+      if (this.account !== a) return;
+    }
     this.handlers.onPlayVod({
       url: xtreamEpisodeUrl(this.creds(), r.itemId, r.ext || 'mp4'),
       title: r.name,
@@ -306,7 +323,7 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
       kind: 'episode',
       resumeSecs: r.position,
       subtitles: [],
-      episodeQueue: r.episodeQueue,
+      episodeQueue: queue,
       watchlistOwner: r.watchlistOwner,
     });
   }

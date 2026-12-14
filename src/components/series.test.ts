@@ -451,6 +451,40 @@ describe('Series detail', () => {
     }));
   });
 
+  it('keeps only the episode watched last per series in Continue Watching', async () => {
+    const owner = { kind: 'series', itemId: 's1' };
+    storageMock.getResumeList.mockReturnValue([
+      { accountId: 'x1', kind: 'episode', itemId: 'e9', name: 'S1E9', poster: '', ext: 'mp4', position: 60, duration: 1500, updatedAt: 3, watchlistOwner: owner },
+      { accountId: 'x1', kind: 'episode', itemId: 'e5', name: 'Other — S1E1', poster: '', ext: 'mp4', position: 60, duration: 1500, updatedAt: 2, watchlistOwner: { kind: 'series', itemId: 's2' } },
+      { accountId: 'x1', kind: 'episode', itemId: 'e1', name: 'S2E3', poster: '', ext: 'mp4', position: 60, duration: 1500, updatedAt: 1, watchlistOwner: owner },
+    ]);
+    await openWith();
+    expect(Array.from(container.querySelectorAll('.catalog-grid .catalog-tile-name')).map((n) => n.textContent))
+      .toEqual(['S1E9', 'Other — S1E1']);
+  });
+
+  it('rebuilds the next-episode queue for progress synced without one', async () => {
+    catalogMock.loadSeriesInfo.mockResolvedValue({
+      seasons: [1, 2],
+      episodesBySeason: {
+        1: [{ id: 'e1', season: 1, episode: 1, title: 'One', containerExtension: 'mp4', poster: '', subtitles: [] }],
+        2: [{ id: 'e2', season: 2, episode: 1, title: 'Two', containerExtension: 'mkv', poster: '', subtitles: [] }],
+      },
+    });
+    storageMock.getResumeList.mockReturnValue([{
+      accountId: 'x1', kind: 'episode', itemId: 'e1', name: 'S1E1 - One', poster: '', ext: 'mp4',
+      position: 450, duration: 1500, updatedAt: 1, watchlistOwner: { kind: 'series', itemId: 's1' },
+    }]);
+    const { view, handlers } = await openWith();
+    view.handleAction('select');
+    await vi.waitFor(() => expect(handlers.onPlayVod).toHaveBeenCalled());
+    expect(catalogMock.loadSeriesInfo).toHaveBeenCalledWith(account, 's1', expect.anything());
+    expect(handlers.onPlayVod).toHaveBeenCalledWith(expect.objectContaining({
+      itemId: 'e1',
+      episodeQueue: [expect.objectContaining({ itemId: 'e2', title: 'S2E1 — Two', url: 'http://host:8080/series/u/p/e2.mkv' })],
+    }));
+  });
+
   it('shows an empty state when the series has no seasons', async () => {
     catalogMock.loadSeriesInfo.mockResolvedValue({ seasons: [], episodesBySeason: {} });
     const { view } = await openWith();

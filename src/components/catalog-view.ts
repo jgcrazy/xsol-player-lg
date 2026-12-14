@@ -410,7 +410,15 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
   }
 
   private refreshResume(): void {
-    this.resume = StorageService.getResumeList(this.account!.id).filter((e) => e.kind === this.resumeKind);
+    // Newest first, so a series keeps only the episode watched last.
+    const seen: Record<string, true> = {};
+    this.resume = StorageService.getResumeList(this.account!.id).filter((e) => {
+      if (e.kind !== this.resumeKind) return false;
+      const key = e.watchlistOwner ? `${e.watchlistOwner.kind}:${e.watchlistOwner.itemId}` : e.itemId;
+      if (seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
   }
 
   private defaultCategoryId(): string {
