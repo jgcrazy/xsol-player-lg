@@ -37,6 +37,11 @@ function toLocalMs(sec: number): number {
   return (sec - PanelClient.clockOffsetSec) * 1000;
 }
 
+// The panel rejects the whole batch (422) unless these are integers in 0..65535.
+function isPanelSmallInt(value: number | undefined): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 65535;
+}
+
 function toItem(entry: ResumeEntry): Record<string, unknown> {
   const item: Record<string, unknown> = {
     item_type: entry.kind,
@@ -51,8 +56,8 @@ function toItem(entry: ResumeEntry): Record<string, unknown> {
   if (entry.watchlistOwner) item.series_id = entry.watchlistOwner.itemId;
   if (entry.kind === 'episode') {
     // The account page reads these; name stays as is because other TVs draw the tile from it.
-    if (entry.season !== undefined) item.season = entry.season;
-    if (entry.episode !== undefined) item.episode = entry.episode;
+    if (isPanelSmallInt(entry.season)) item.season = entry.season;
+    if (isPanelSmallInt(entry.episode)) item.episode = entry.episode;
     if (entry.seriesName) (item.meta as Record<string, unknown>).series_name = entry.seriesName;
   }
   return item;

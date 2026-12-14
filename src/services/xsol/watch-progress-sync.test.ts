@@ -138,6 +138,19 @@ describe('WatchProgressSync', () => {
     });
   });
 
+  it('leaves out a season or episode the panel would reject, so the batch is not dropped', async () => {
+    WatchProgressSync.setEnabled(true);
+    WatchProgressSync.track(entry({ kind: 'episode', itemId: '77', season: 1.5, episode: -1 }));
+    WatchProgressSync.track(entry({ kind: 'episode', itemId: '78', season: 70000, episode: 3 }));
+
+    await WatchProgressSync.sync(ACCOUNT);
+    const [a, b] = post.mock.calls[0][0] as Record<string, unknown>[];
+    expect(a).not.toHaveProperty('season');
+    expect(a).not.toHaveProperty('episode');
+    expect(b).not.toHaveProperty('season');
+    expect(b).toMatchObject({ episode: 3 });
+  });
+
   it('keeps the series name, season and episode the panel sends, and the local ones when it omits them', async () => {
     WatchProgressSync.setEnabled(true);
     StorageService.setResume(entry({
