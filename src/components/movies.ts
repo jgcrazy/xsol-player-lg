@@ -2,6 +2,7 @@ import type { PlaylistEntry, VodCategory, VodItem, VodInfo, ResumeKind, Watchlis
 import { html, raw } from '../utils/dom';
 import { morph } from '../utils/morph';
 import { StorageService } from '../services/storage-service';
+import { FavoritesSync } from '../services/xsol/favorites-sync';
 import { loadAllVodStreams, loadVodCategories, loadVodStreams, loadVodInfo } from '../services/xtream-catalog';
 import { xtreamVodUrl } from '../utils/xtream-url';
 import { CatalogView, type CatalogItemMeta } from './catalog-view';
@@ -135,7 +136,11 @@ export class Movies extends CatalogView<VodCategory, VodItem> {
   private toggleWatchlist(): void {
     const vod = this.currentVod;
     if (!vod || !this.account) return;
-    const added = this.storeWatchlistToggle(vod, this.currentInfo?.poster || vod.poster);
+    const poster = this.currentInfo?.poster || vod.poster;
+    const added = this.storeWatchlistToggle(vod, poster);
+    FavoritesSync.trackWatchlist(
+      this.account.id, 'vod', vod.streamId, !added, { name: vod.name, poster },
+    );
     showToast(t(added ? 'catalog.watchlistAdded' : 'catalog.watchlistRemoved'));
     this.renderDetail();
   }

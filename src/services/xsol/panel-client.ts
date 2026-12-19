@@ -303,6 +303,11 @@ export const PanelClient = {
     return signedPost('watch-progress', { items });
   },
 
+  /** Sends favourite changes (including removals) and gets the account's whole set back. */
+  favorites(items: PanelData[]): Promise<PanelResponse> {
+    return signedPost('favorites', { items });
+  },
+
   /** Test seam: module state survives between cases otherwise. */
   resetForTests(): void {
     clockOffsetSec = 0;

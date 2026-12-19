@@ -2,6 +2,7 @@ import type { Action, PlaylistEntry, SeriesCategory, SeriesItem, SeriesInfo, Epi
 import { html, raw, Safe } from '../utils/dom';
 import { morph } from '../utils/morph';
 import { StorageService } from '../services/storage-service';
+import { FavoritesSync } from '../services/xsol/favorites-sync';
 import { loadAllSeries, loadSeriesCategories, loadSeries, loadSeriesInfo } from '../services/xtream-catalog';
 import { xtreamEpisodeUrl, type XtreamCredentials } from '../utils/xtream-url';
 import { CatalogView, type CatalogHandlers, type CatalogItemMeta } from './catalog-view';
@@ -170,10 +171,14 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
   private toggleWatchlist(): void {
     const series = this.currentSeries;
     if (!series || !this.account) return;
+    const poster = this.currentInfo?.poster || series.poster;
     const added = this.storeWatchlistToggle(
       series,
-      this.currentInfo?.poster || series.poster,
+      poster,
       this.currentInfo?.rating || series.rating,
+    );
+    FavoritesSync.trackWatchlist(
+      this.account.id, 'series', series.seriesId, !added, { name: series.name, poster },
     );
     showToast(t(added ? 'catalog.watchlistAdded' : 'catalog.watchlistRemoved'));
     this.renderDetail();

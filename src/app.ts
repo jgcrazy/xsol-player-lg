@@ -39,6 +39,7 @@ import {
 import { LoginService } from './services/xsol/login-service';
 import { PlayerPresentation } from './components/player-presentation';
 import { PanelClient, type WatchingInfo } from './services/xsol/panel-client';
+import { FavoritesSync } from './services/xsol/favorites-sync';
 import { WatchProgressSync } from './services/xsol/watch-progress-sync';
 import { RenewalClient } from './services/xsol/renewal-client';
 import { decideFromCheck, isRenewalCheckNegativeCacheFresh } from './services/xsol/renewal-decision';
@@ -146,6 +147,10 @@ class App {
       loading: $('#view-loading')!,
     };
 
+    // Channel favourites travel under the shared id but are stored under
+    // channelKey; translating both ways needs the loaded list.
+    FavoritesSync.useChannelSource(() => PlaylistService.allChannels);
+
     this.channelList = new ChannelList(
       $('#channel-browser')!,
       {
@@ -154,6 +159,8 @@ class App {
         onChannelsChanged: () => {
           this.player.syncCurrentIndex();
           this.scheduleEpgReload();
+          // A favourite from another device may have arrived before its channel.
+          FavoritesSync.resolvePending();
         },
         onEpgMappingChanged: () => this.scheduleEpgReload(),
         onEpgOffsetChanged: () => {
@@ -502,8 +509,12 @@ class App {
 
   // Bounded so a slow network never holds the exit; what did not go waits for the next pulse.
   private pushWatchProgress(): Promise<void> {
+    const id = ActivationService.activePlaylistId;
     return Promise.race([
-      WatchProgressSync.sync(ActivationService.activePlaylistId).catch(err => log.debug('Watch progress push failed:', err)),
+      Promise.all([
+        WatchProgressSync.sync(id).catch(err => log.debug('Watch progress push failed:', err)),
+        FavoritesSync.sync(id).catch(err => log.debug('Favorites push failed:', err)),
+      ]).then(() => undefined),
       new Promise<void>(resolve => setTimeout(resolve, 3000)),
     ]);
   }
@@ -1418,9 +1429,12 @@ class App {
         // The viewer's own switch (Preferences) is an AND over the panel's: it never turns
         // on what the panel turned off, and off here keeps the pulse from turning it on.
         if (response.status === 200 && typeof response.data.sync === 'boolean') {
-          WatchProgressSync.setEnabled(response.data.sync === true && StorageService.getCloudSync());
+          const on = response.data.sync === true && StorageService.getCloudSync();
+          WatchProgressSync.setEnabled(on);
+          FavoritesSync.setEnabled(on);
         }
-        return WatchProgressSync.sync(ActivationService.activePlaylistId);
+        return WatchProgressSync.sync(ActivationService.activePlaylistId)
+          .then(() => FavoritesSync.sync(ActivationService.activePlaylistId));
       })
       .catch(err => log.debug('Heartbeat failed:', err));
   }
@@ -2047,7 +2061,9 @@ class App {
   private toggleChannelFavorite(ch: Channel): void {
     const key = channelKey(ch);
     StorageService.toggleFavorite(key);
-    showToast(StorageService.getFavorites().includes(key)
+    const added = StorageService.getFavorites().includes(key);
+    FavoritesSync.trackChannel(ActivationService.activePlaylistId, ch, !added);
+    showToast(added
       ? t('channel.favoriteAdded', { name: ch.name })
       : t('channel.favoriteRemoved', { name: ch.name }));
     this.channelList.render();

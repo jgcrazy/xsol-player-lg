@@ -68,3 +68,26 @@ export function legacyChannelKey(ch: Channel): string {
 export function channelKey(ch: Channel): string {
   return fnv1a(stableStreamUrl(ch.url || ''));
 }
+
+/** `.../user/pass/12345.ts` -> `12345`. Null when the URL is not Xtream-shaped. */
+export function xtreamStreamIdFromUrl(url: string): string | null {
+  const path = stableStreamUrl(url).split('?')[0];
+  const parts = path.split('/').filter(Boolean);
+  const last = parts.length ? parts[parts.length - 1] : '';
+  if (!last) return null;
+  const dot = last.lastIndexOf('.');
+  const id = dot > 0 ? last.slice(0, dot) : last;
+  return /^\d+$/.test(id) ? id : null;
+}
+
+/**
+ * Identity a favourite travels under, shared by all three apps: the Xtream
+ * `stream_id` when the URL has one, and only for plain M3U the hash of the
+ * normalised URL. This is NOT `channelKey`: that one is always the hash, which
+ * the Flutter and Roku apps (which index by `stream_id`) cannot interpret.
+ * Mirrored by `favoriteSyncId` in the Flutter app and `FavoriteSyncId` on Roku.
+ */
+export function favoriteSyncId(ch: Channel): string {
+  const url = ch.url || '';
+  return xtreamStreamIdFromUrl(url) ?? fnv1a(stableStreamUrl(url));
+}
