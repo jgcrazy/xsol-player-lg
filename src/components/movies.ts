@@ -119,8 +119,11 @@ export class Movies extends CatalogView<VodCategory, VodItem> {
     return false;
   }
 
+  /** Funil dos dois caminhos (tecla da grade e botão do detalhe): a sincronia
+   *  fica aqui, não em cada chamador — pendurá-la nos chamadores já deixou um
+   *  deles de fora. */
   private storeWatchlistToggle(vod: VodItem, poster: string): boolean {
-    return StorageService.toggleWatchlist({
+    const added = StorageService.toggleWatchlist({
       accountId: this.account!.id,
       kind: 'vod',
       itemId: vod.streamId,
@@ -131,6 +134,10 @@ export class Movies extends CatalogView<VodCategory, VodItem> {
       containerExtension: vod.containerExtension,
       addedAt: Date.now(),
     });
+    FavoritesSync.trackWatchlist(
+      this.account!.id, 'vod', vod.streamId, !added, { name: vod.name, poster },
+    );
+    return added;
   }
 
   private toggleWatchlist(): void {
@@ -138,9 +145,6 @@ export class Movies extends CatalogView<VodCategory, VodItem> {
     if (!vod || !this.account) return;
     const poster = this.currentInfo?.poster || vod.poster;
     const added = this.storeWatchlistToggle(vod, poster);
-    FavoritesSync.trackWatchlist(
-      this.account.id, 'vod', vod.streamId, !added, { name: vod.name, poster },
-    );
     showToast(t(added ? 'catalog.watchlistAdded' : 'catalog.watchlistRemoved'));
     this.renderDetail();
   }

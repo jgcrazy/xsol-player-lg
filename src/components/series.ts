@@ -132,8 +132,9 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
     void this.openDetail(series);
   }
 
+  /** Ver o funil equivalente em movies.ts: a sincronia fica aqui. */
   private storeWatchlistToggle(series: SeriesItem, poster: string, rating: string): boolean {
-    return StorageService.toggleWatchlist({
+    const added = StorageService.toggleWatchlist({
       accountId: this.account!.id,
       kind: 'series',
       itemId: series.seriesId,
@@ -143,6 +144,10 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
       categoryId: series.categoryId,
       addedAt: Date.now(),
     });
+    FavoritesSync.trackWatchlist(
+      this.account!.id, 'series', series.seriesId, !added, { name: series.name, poster },
+    );
+    return added;
   }
 
   private watchlistEntryToSeries(entry: WatchlistEntry): SeriesItem {
@@ -176,9 +181,6 @@ export class Series extends CatalogView<SeriesCategory, SeriesItem> {
       series,
       poster,
       this.currentInfo?.rating || series.rating,
-    );
-    FavoritesSync.trackWatchlist(
-      this.account.id, 'series', series.seriesId, !added, { name: series.name, poster },
     );
     showToast(t(added ? 'catalog.watchlistAdded' : 'catalog.watchlistRemoved'));
     this.renderDetail();

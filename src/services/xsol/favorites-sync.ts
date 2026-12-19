@@ -238,18 +238,44 @@ export const FavoritesSync = {
     channelSource = source;
   },
 
-  /** A channel the viewer just favourited or unfavourited. */
-  trackChannel(accountId: string, channel: Channel, removed: boolean): void {
-    if (!accountId) return;
-    queue({
-      accountId,
-      kind: 'live',
-      id: favoriteSyncId(channel),
-      removed,
-      savedAt: Date.now(),
-      meta: removed ? undefined : {
-        name: channel.name || '', logo: channel.logo || '', num: channel.channelNumber === undefined ? '' : String(channel.channelNumber),
-      },
+  /**
+   * Watches the single funnel every favourite write goes through, so the list
+   * editor and the player's green key are covered without each caller
+   * remembering to call in. `accountId` is read at the moment of the change.
+   */
+  observeStorage(activeAccountId: () => string): void {
+    StorageService.observeFavorites((before, after) => {
+      const accountId = activeAccountId();
+      if (!accountId) return;
+
+      const byKey: Record<string, Channel> = {};
+      for (const channel of channelSource()) byKey[channelKey(channel)] = channel;
+
+      const had: Record<string, true> = {};
+      for (const key of before) had[key] = true;
+      const has: Record<string, true> = {};
+      for (const key of after) has[key] = true;
+
+      const changed = before.filter(k => !has[k]).concat(after.filter(k => !had[k]));
+      for (const key of changed) {
+        const channel = byKey[key];
+        // Sem o canal não há como derivar a identidade compartilhada; o seed
+        // da próxima sincronia pega o que ficou de fora.
+        if (!channel) continue;
+        const removed = !has[key];
+        queue({
+          accountId,
+          kind: 'live',
+          id: favoriteSyncId(channel),
+          removed,
+          savedAt: Date.now(),
+          meta: removed ? undefined : {
+            name: channel.name || '',
+            logo: channel.logo || '',
+            num: channel.channelNumber === undefined ? '' : String(channel.channelNumber),
+          },
+        });
+      }
     });
   },
 

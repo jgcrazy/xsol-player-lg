@@ -526,7 +526,30 @@ export interface DeviceLinkState {
   renewalCheckNegativeAccountId?: string;
 }
 
+/**
+ * Favourites change from several places — the channel list, the player's green
+ * key and the list editor (one by one or several at once). Hanging the sync on
+ * each caller already missed three of them, so it listens to the single funnel
+ * every write goes through: `setFavorites`.
+ */
+type FavoritesObserver = (before: string[], after: string[]) => void;
+let favoritesObserver: FavoritesObserver | null = null;
+
+function notifyFavoritesChanged(before: string[], after: string[]): void {
+  if (!favoritesObserver) return;
+  try {
+    favoritesObserver(before, after);
+  } catch {
+    // A sync never gets to break saving a favourite.
+  }
+}
+
 export const StorageService = {
+  /** Called once at boot by FavoritesSync; replacing it drops the previous one. */
+  observeFavorites(observer: FavoritesObserver | null): void {
+    favoritesObserver = observer;
+  },
+
   get,
   set,
   remove,
@@ -937,13 +960,19 @@ export const StorageService = {
     return userData ? userData.favorites.slice() : get<string[]>('favorites', []);
   },
   setFavorites(favs: string[]): boolean {
-    if (!userData) return set('favorites', favs);
+    const before = this.getFavorites();
+    if (!userData) {
+      const ok = set('favorites', favs);
+      if (ok) notifyFavoritesChanged(before, [...new Set(favs)]);
+      return ok;
+    }
     const unique = [...new Set(favs)];
     const previousKeys = new Set(userData.favorites.map(item => `favorite:${item}`));
     userData.favorites = unique;
     const puts = unique.map(item => record(`favorite:${item}`, item));
     const nextKeys = new Set(puts.map(item => item.key));
     persistUserChanges('favorites', puts, [...previousKeys].filter(key => !nextKeys.has(key)));
+    notifyFavoritesChanged(before, unique);
     return true;
   },
 

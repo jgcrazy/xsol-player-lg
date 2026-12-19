@@ -150,6 +150,9 @@ class App {
     // Channel favourites travel under the shared id but are stored under
     // channelKey; translating both ways needs the loaded list.
     FavoritesSync.useChannelSource(() => PlaylistService.allChannels);
+    // Cobre TODO caminho que grava favorito: lista, tecla verde do player e o
+    // editor de lista (um a um ou em lote).
+    FavoritesSync.observeStorage(() => ActivationService.activePlaylistId);
 
     this.channelList = new ChannelList(
       $('#channel-browser')!,
@@ -2061,8 +2064,8 @@ class App {
   private toggleChannelFavorite(ch: Channel): void {
     const key = channelKey(ch);
     StorageService.toggleFavorite(key);
+    // A sincronia escuta o StorageService, não este chamador — ver observeStorage.
     const added = StorageService.getFavorites().includes(key);
-    FavoritesSync.trackChannel(ActivationService.activePlaylistId, ch, !added);
     showToast(added
       ? t('channel.favoriteAdded', { name: ch.name })
       : t('channel.favoriteRemoved', { name: ch.name }));
