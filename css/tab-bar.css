@@ -145,7 +145,7 @@ body.tabbar-docked #view-epg .epg-view {
   align-items: center;
   border: none;
   background: transparent;
-  color: #8a8178;
+  color: #9c9285;
   font-family: inherit;
   cursor: pointer;
 }
@@ -242,7 +242,7 @@ body.tabbar-docked #view-epg .epg-view {
   border: 1px solid rgba(255, 255, 255, .1);
   border-radius: 50%;
   background: rgba(255, 255, 255, .025);
-  color: #8a8178;
+  color: #9c9285;
 }
 
 .search-icon svg {
@@ -283,11 +283,11 @@ body.tabbar-docked #view-epg .epg-view {
 
 .tab-bar-date {
   margin-top: 6px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 3.5px;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #8a8178;
+  color: #9c9285;
 }

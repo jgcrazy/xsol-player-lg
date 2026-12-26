@@ -48,6 +48,21 @@ export function truncateDescription(text: string): string {
   return text.length > MAX_DESCRIPTION_CHARS ? text.slice(0, MAX_DESCRIPTION_CHARS) : text;
 }
 
+/** Drops repeated airings of one channel — some real feeds list every
+ *  programme several times over. Keyed on start+title so a corrected rerun of
+ *  the same slot survives; returns the same array when nothing repeats. */
+export function dedupeProgrammes(list: Programme[]): Programme[] {
+  const seen = new Set<string>();
+  const kept: Programme[] = [];
+  for (const programme of list) {
+    const key = `${programme.start.getTime()}|${programme.title}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push(programme);
+  }
+  return kept.length === list.length ? list : kept;
+}
+
 export interface XMLTVRecordSink {
   channel(id: string, channel: EpgChannel): void;
   programme(id: string, programme: Programme): void;
@@ -147,7 +162,12 @@ export class XMLTVStreamParser {
     if (this.ended) throw new Error('XMLTV parser already finished');
     this.ended = true;
     this.drain(true);
-    if (!this.sink) this.sortUnorderedProgrammes();
+    if (!this.sink) {
+      this.sortUnorderedProgrammes();
+      for (const id in this.programmes) {
+        this.programmes[id] = dedupeProgrammes(this.programmes[id]);
+      }
+    }
     this.logStats();
     this.buffer = '';
     this.cursor = 0;

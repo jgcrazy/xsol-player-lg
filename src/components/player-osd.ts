@@ -254,7 +254,19 @@ export class PlayerOsd {
   updateMessage(message: string): void {
     const osd = $('#player-osd', this.container);
     if (!osd) return;
-    morph(osd, html`<div class="osd-message">${message}</div>`);
+    // Zapping through a flaky list, the customer must still see WHICH channel
+    // is reconnecting, so the banner keeps the channel header.
+    const state = this.callbacks.getSnapshot();
+    morph(osd, html`
+      ${state.channel ? html`
+        <div class="osd-channel">
+          <div class="osd-channel-number">${state.channelNumber}</div>
+          ${state.channel.logo
+            ? html`<img class="osd-channel-logo" src="${state.channel.logo}" alt="">`
+            : ''}
+          <div class="osd-channel-name">${state.channel.name}</div>
+        </div>` : ''}
+      <div class="osd-message">${message}</div>`);
     // Keep the OSD visible so metadata can repaint over this once the stream
     // recovers (else "Reconnecting..." sticks) and it auto-hides otherwise.
     this.visible = true;

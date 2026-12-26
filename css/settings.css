@@ -99,7 +99,7 @@
 
 .settings-section-title {
   margin: 0 0 14px 4px;
-  color: #8a8178;
+  color: #9c9285;
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 3px;
@@ -1016,7 +1016,7 @@
   color: #f2ece2;
 }
 .settings-view .settings-item-title { color: #f2ece2; font-weight: 600; }
-.settings-view .settings-item-hint { color: #8a8178; }
+.settings-view .settings-item-hint { color: #9c9285; }
 .settings-view .source-box,
 .settings-view .cache-usage,
 .settings-view .xtream-card {

@@ -56,7 +56,7 @@
 .home-eyebrow {
   display: flex;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 4px;
   text-transform: uppercase;
@@ -195,7 +195,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 4px;
   text-transform: uppercase;
@@ -228,7 +228,7 @@
   text-overflow: ellipsis;
   border: 1px solid rgba(255, 255, 255, .12);
   border-radius: 4px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 3px;
   text-transform: uppercase;
@@ -345,11 +345,11 @@
 }
 
 .home-block-meta {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 3.5px;
   text-transform: uppercase;
-  color: #6f675f;
+  color: #8d8477;
 }
 
 .home-cards {
@@ -533,7 +533,7 @@
   font-family: "Newsreader", serif;
   font-style: italic;
   font-size: 13px;
-  color: #6f675f;
+  color: #8d8477;
 }
 
 /* Footer */
@@ -557,11 +557,11 @@
 }
 
 .home-footer-label {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 3.5px;
   text-transform: uppercase;
-  color: #6f675f;
+  color: #8d8477;
 }
 
 .home-footer-value {
@@ -586,7 +586,7 @@
 }
 
 .home-footer-version {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 3.5px;
   text-transform: uppercase;

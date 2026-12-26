@@ -564,13 +564,21 @@
   background: rgb(var(--accent-rgb) / 0.06);
 }
 
+/* Aired programmes read dimmer as a whole, not only by rail hue, so the
+   past/upcoming split survives color blindness and distance. Focus and the
+   pointer restore full strength to keep the replay badges readable. */
+.epg-programme-item.state-past { opacity: 0.6; }
+.epg-programme-item.state-past.focused,
+.epg-programme-item.state-past:hover { opacity: 1; }
+
 .epg-programme-item.state-past .epg-prog-time { color: var(--past); }
 
 .epg-programme-item.state-future .epg-prog-time { color: var(--future); }
 
 .epg-programme-item.state-live {
-  background: linear-gradient(90deg, rgba(95, 201, 154, 0.12), rgba(95, 201, 154, 0.04) 55%, transparent);
+  background: linear-gradient(90deg, rgba(95, 201, 154, 0.18), rgba(95, 201, 154, 0.06) 55%, transparent);
 }
+.epg-programme-item.state-live .epg-prog-title { font-weight: 700; }
 .epg-programme-item.state-live::before {
   box-shadow: 0 0 14px 1px rgba(95, 201, 154, 0.32);
   animation: epgRailPulse 2.4s ease-in-out infinite;

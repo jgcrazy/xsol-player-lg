@@ -1,6 +1,7 @@
 import { Gunzip } from 'fflate';
 import {
   XMLTVStreamParser,
+  dedupeProgrammes,
   type XMLTVParseOptions,
   type XMLTVRecordSink,
 } from './xmltv-parser';
@@ -439,6 +440,9 @@ class XMLTVAccumulator {
         for (let index = 0; index < ordered.length; index++) {
           list[index] = ordered[index].programme;
         }
+      }
+      for (const id in this.programmes) {
+        this.programmes[id] = dedupeProgrammes(this.programmes[id]);
       }
       return {
         ...metadata,

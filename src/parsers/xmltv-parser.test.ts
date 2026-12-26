@@ -2,11 +2,31 @@
 import { describe, it, expect } from 'vitest';
 import {
   MAX_DESCRIPTION_CHARS,
+  dedupeProgrammes,
   parseXMLTVWithStats,
   pastDaysIdKey,
   pastDaysNameKey,
   XMLTVStreamParser,
 } from './xmltv-parser';
+
+describe('dedupeProgrammes', () => {
+  const prog = (startMin: number, title: string) => ({
+    start: new Date(startMin * 60000),
+    stop: new Date((startMin + 30) * 60000),
+    title,
+    description: '',
+    category: '',
+    icon: '',
+  });
+
+  it('keeps distinct titles that share a start, and returns the same array when clean', () => {
+    const clean = [prog(0, 'a'), prog(0, 'b'), prog(30, 'a')];
+    expect(dedupeProgrammes(clean)).toBe(clean);
+    const repeated = [prog(0, 'a'), prog(0, 'a'), prog(30, 'b'), prog(0, 'a')];
+    expect(dedupeProgrammes(repeated).map(p => `${p.start.getTime()}|${p.title}`))
+      .toEqual(['0|a', '1800000|b']);
+  });
+});
 
 // Format a Date as an XMLTV UTC timestamp: YYYYMMDDHHMMSS +0000
 function xmltvDate(d: Date): string {
@@ -60,6 +80,25 @@ describe('parseXMLTV', () => {
     const { programmes } = parseXMLTVWithStats(xml).data;
     expect(programmes['c1']).toHaveLength(1);
     expect(programmes['c1'][0].title).toBe('The Show');
+  });
+
+  it('keeps one airing when the feed repeats the same programme', () => {
+    const start = new Date();
+    const stop = new Date(start.getTime() + 30 * 60 * 1000);
+    const next = new Date(stop.getTime() + 30 * 60 * 1000);
+    const entry = `<programme channel="c1" start="${xmltvDate(start)}" stop="${xmltvDate(stop)}">
+          <title>Repeated Show</title>
+        </programme>`;
+    const xml = `<?xml version="1.0"?>
+      <tv>
+        <channel id="c1"><display-name>Chan</display-name></channel>
+        ${entry}${entry}${entry}
+        <programme channel="c1" start="${xmltvDate(stop)}" stop="${xmltvDate(next)}">
+          <title>Other Show</title>
+        </programme>
+      </tv>`;
+    const { programmes } = parseXMLTVWithStats(xml).data;
+    expect(programmes['c1'].map(p => p.title)).toEqual(['Repeated Show', 'Other Show']);
   });
 
   it('drops programmes far outside the time window', () => {

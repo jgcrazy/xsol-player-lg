@@ -53,7 +53,7 @@
 }
 .prefs-info-section {
   margin-top: 38px;
-  font-size: 11px; font-weight: 700; letter-spacing: 3.5px; text-transform: uppercase;
+  font-size: 12px; font-weight: 700; letter-spacing: 3.5px; text-transform: uppercase;
   color: #e8b65f;
 }
 .prefs-info-row {
@@ -77,7 +77,7 @@
   margin-top: 30px;
   font-family: "Newsreader", serif; font-style: italic;
   font-size: 17px;
-  color: #8a8178;
+  color: #9c9285;
 }
 
 .prefs-view button { font-family: inherit; }
@@ -109,7 +109,7 @@
 .prefs-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .prefs-back.focused,
 .prefs-back:hover { border-color: rgba(232, 182, 95, 0.5); color: #e8b65f; box-shadow: none; }
-.prefs-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: #e8b65f; }
+.prefs-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: #e8b65f; }
 .prefs-title {
   margin: 6px 0 0;
   font-family: "Newsreader", serif;
@@ -124,8 +124,8 @@
 .prefs-group-head { display: flex; align-items: center; gap: 18px; }
 .prefs-group-title {
   flex: 0 0 auto;
-  font-size: 10.5px; font-weight: 700; letter-spacing: 3.5px; text-transform: uppercase;
-  color: #6f675f;
+  font-size: 12px; font-weight: 700; letter-spacing: 3.5px; text-transform: uppercase;
+  color: #8d8477;
 }
 .prefs-group-rule { flex: 1; height: 1px; background: rgba(255, 255, 255, 0.06); }
 
@@ -183,7 +183,7 @@
 }
 .prefs-card-subtitle {
   margin-top: 5px;
-  font-family: "Newsreader", serif; font-style: italic; font-size: 14.5px; color: #8a8178;
+  font-family: "Newsreader", serif; font-style: italic; font-size: 14.5px; color: #9c9285;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .prefs-card.focused .prefs-card-subtitle { color: #c99a4d; }
@@ -196,8 +196,8 @@
   padding: 0 11px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 999px;
-  font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;
-  color: #6f675f;
+  font-size: 12px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;
+  color: #8d8477;
 }
 .prefs-switch-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .prefs-switch.is-on {
@@ -209,7 +209,7 @@
 /* The list a "hide categories" card opens. */
 .prefs-picker-hint {
   margin: 26px 0 0;
-  font-family: "Newsreader", serif; font-style: italic; font-size: 16px; color: #8a8178;
+  font-family: "Newsreader", serif; font-style: italic; font-size: 16px; color: #9c9285;
 }
 .prefs-picker-empty { margin: 40px 0 0; font-size: 20px; color: #bdb4a7; }
 .prefs-rows { margin-top: 18px; max-width: 1100px; }
@@ -234,7 +234,7 @@
   background: rgba(232, 182, 95, 0.1);
   box-shadow: none;
 }
-.prefs-row.is-hidden { color: #8a8178; }
+.prefs-row.is-hidden { color: #9c9285; }
 .prefs-row-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* The PIN entry: a modal keypad for remotes without number keys. */
@@ -257,7 +257,7 @@
   text-align: center;
 }
 .pin-title { margin: 0; font-family: "Newsreader", serif; font-weight: 300; font-size: 38px; color: #f2ece2; }
-.pin-hint { margin: 10px 0 0; min-height: 44px; font-size: 16px; line-height: 1.35; color: #8a8178; }
+.pin-hint { margin: 10px 0 0; min-height: 44px; font-size: 16px; line-height: 1.35; color: #9c9285; }
 .pin-hint.is-error { color: #ff7a7f; }
 .pin-dots { margin-top: 18px; display: flex; justify-content: center; gap: 18px; }
 .pin-dot {

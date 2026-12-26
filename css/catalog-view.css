@@ -174,10 +174,10 @@
   font-style: italic;
   font-size: 16px;
 }
-.catalog-home-hint { font-size: 10px; font-weight: 700; letter-spacing: 3px; color: #6f675f; }
+.catalog-home-hint { font-size: 12px; font-weight: 700; letter-spacing: 3px; color: #8d8477; }
 
 .catalog-search { padding-left: 20px; cursor: text; }
-.catalog-search-icon { flex: 0 0 auto; width: 15px; height: 15px; display: flex; color: #8a8178; }
+.catalog-search-icon { flex: 0 0 auto; width: 15px; height: 15px; display: flex; color: #9c9285; }
 .catalog-search-icon svg { width: 100%; height: 100%; }
 .catalog-search-input {
   flex: 1;
@@ -194,8 +194,8 @@
 .catalog-browse .catalog-search-input { font-family: "Newsreader", serif; }
 /* Two rules, not one list: Chromium 53 only knows the prefixed pseudo-element
    and would drop a rule that names the standard one beside it. */
-.catalog-search-input::-webkit-input-placeholder { color: #6f675f; font-style: italic; }
-.catalog-search-input::placeholder { color: #6f675f; font-style: italic; }
+.catalog-search-input::-webkit-input-placeholder { color: #8d8477; font-style: italic; }
+.catalog-search-input::placeholder { color: #8d8477; font-style: italic; }
 .catalog-search.has-focus { border-color: rgba(232, 182, 95, 0.4); }
 
 .catalog-cats {
@@ -226,7 +226,7 @@
   text-align: left;
   cursor: pointer;
 }
-.catalog-cat-dot { flex: 0 0 auto; width: 4px; height: 4px; border-radius: 50%; background: #6f675f; }
+.catalog-cat-dot { flex: 0 0 auto; width: 4px; height: 4px; border-radius: 50%; background: #8d8477; }
 .catalog-cat-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .catalog-cat-count { flex: 0 0 auto; font-family: "Newsreader", serif; font-size: 20px; letter-spacing: 0; color: #a39a8d; }
 .catalog-cat:hover { background: rgba(255, 255, 255, 0.03); }
@@ -267,7 +267,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 4px;
   text-transform: uppercase;
@@ -367,7 +367,7 @@
   border-radius: 5px;
   background: rgba(10, 8, 6, 0.75);
   color: #e8b65f;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -387,11 +387,11 @@
 }
 .catalog-head-count {
   flex: 0 0 auto;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 3.5px;
   text-transform: uppercase;
-  color: #6f675f;
+  color: #8d8477;
 }
 .catalog-head-divider { flex: 0 0 auto; width: 1px; height: 20px; background: rgba(255, 255, 255, 0.1); }
 .catalog-head-new { flex: 0 0 auto; font-family: "Newsreader", serif; font-style: italic; font-size: 15px; color: #e8b65f; }
@@ -408,7 +408,7 @@
   border-radius: 999px;
   background: transparent;
   color: #bdb4a7;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 3px;
   text-transform: uppercase;
@@ -440,7 +440,7 @@
 }
 
 .catalog-browse .catalog-tile { width: 252px; cursor: pointer; }
-.catalog-tile-year { height: 16px; line-height: 16px; font-size: 12px; font-weight: 600; color: #8a8178; }
+.catalog-tile-year { height: 16px; line-height: 16px; font-size: 12px; font-weight: 600; color: #9c9285; }
 .catalog-browse .catalog-poster-wrap {
   position: relative;
   width: 252px; height: 378px;

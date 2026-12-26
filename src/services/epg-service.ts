@@ -9,6 +9,7 @@ import type {
 import { fetchAndParseXMLTV } from '../parsers/xmltv-loader';
 import {
   MAX_PAST_DAYS,
+  dedupeProgrammes,
   epgPastCutoff,
   pastDaysIdKey,
   pastDaysNameKey,
@@ -876,11 +877,13 @@ class EpgServiceImpl {
               start: new Date(program.start.getTime() + offsetMs),
               stop: new Date(program.stop.getTime() + offsetMs),
             }));
-        this.programmes[key] = shiftedPrograms;
+        // Caches written before the parser deduped still hold the repeats.
+        const programs = dedupeProgrammes(shiftedPrograms);
+        this.programmes[key] = programs;
         this.sourceOffsets.set(key, offsetMinutes);
         this.timeIndexes.set(key, {
-          source: shiftedPrograms,
-          index: new EpgTimeIndex(shiftedPrograms),
+          source: programs,
+          index: new EpgTimeIndex(programs),
         });
       }
     }
