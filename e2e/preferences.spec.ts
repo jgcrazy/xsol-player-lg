@@ -15,27 +15,31 @@ async function openCards(page: Page): Promise<void> {
   await expect(page.locator('#view-prefs')).toBeVisible();
 }
 
-test('the Settings tab opens the card screen, in three columns, with the device identifiers', async ({ page }) => {
+test('the Settings tab opens the split screen: menu left, device details on the right', async ({ page }) => {
   await openCards(page);
 
   await expect(page.locator('#view-prefs .prefs-title')).toHaveText('Settings');
   await expect(page.locator('#view-prefs .prefs-eyebrow')).toContainText('Version');
   await expect(page.locator('#view-prefs .prefs-group-title'))
-    .toHaveText(['Privacy and visibility', 'History and data', 'Format and playback', 'System']);
+    .toHaveText(['Device', 'Privacy and visibility', 'History and data', 'Format and playback', 'System']);
+
+  // Focus starts on the device card, so the detail pane opens on its identifiers.
+  await expect(page.locator('#view-prefs .prefs-card.focused')).toHaveAttribute('data-card-id', 'device-info');
   await expect(page.locator('#prefs-mac')).toHaveText(/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/);
   await expect(page.locator('#prefs-key')).toHaveText('123 456');
 
-  // Three cards share the first row, and the title is not hidden under the top bar.
-  const tops = await page.locator('#view-prefs .prefs-group').first().locator('.prefs-card')
-    .evaluateAll(cards => cards.map(card => Math.round(card.getBoundingClientRect().top)));
-  // The focused card is drawn a pixel bolder, so compare within that.
-  const firstRow = tops.slice(0, 3);
-  expect(Math.max(...firstRow) - Math.min(...firstRow)).toBeLessThanOrEqual(2);
-  expect(tops[3]).toBeGreaterThan(tops[0] + 100);
+  // One menu column: every row starts at the same x, and the detail pane sits to its right.
+  const rects = await page.locator('#view-prefs .prefs-card')
+    .evaluateAll(cards => cards.map(card => {
+      const rect = card.getBoundingClientRect();
+      return { left: Math.round(rect.left), right: Math.round(rect.right) };
+    }));
+  const lefts = rects.map(rect => rect.left);
+  expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(2);
+  const detail = (await page.locator('#view-prefs .prefs-detail').boundingBox())!;
+  expect(detail.x).toBeGreaterThan(Math.max(...rects.map(rect => rect.right)) - 2);
   const title = (await page.locator('#view-prefs .prefs-title').boundingBox())!;
   expect(title.y).toBeGreaterThan(96);
-  // Focus starts on the first card.
-  await expect(page.locator('#view-prefs .prefs-card.focused')).toHaveAttribute('data-card-id', 'parental');
 });
 
 test('a switch card flips and keeps its value, and the language card changes the language at once', async ({ page }) => {
@@ -347,37 +351,35 @@ test('turning parental control on hides the adult categories; one shown again st
   await expect(page.locator('#view-channels .channel-item .channel-name')).toHaveText(['ch1', 'ch3']);
 });
 
-test('the D-pad follows the card grid row by row, with no card skipped', async ({ page }) => {
+test('the D-pad walks the menu top to bottom, and the detail pane follows the focus', async ({ page }) => {
   await openCards(page);
   await page.mouse.move(960, 20);
   const at = () => page.evaluate(() =>
     (document.querySelector('#view-prefs .focused') as HTMLElement | null)?.dataset.key ?? '');
-  const walk = async (keys: string[]): Promise<string[]> => {
-    const seen: string[] = [];
-    for (const key of keys) {
-      await page.keyboard.press(key);
-      seen.push(await at());
-    }
-    return seen;
-  };
 
+  expect(await at()).toBe('card:device-info');
+  await expect(page.locator('.prefs-detail-title')).toHaveText('Device information');
+
+  // Down crosses into the next group; sideways stays put in the single column.
+  await page.keyboard.press('ArrowDown');
   expect(await at()).toBe('card:parental');
-  // Along the first row, stopping at its end.
-  expect(await walk(['ArrowRight', 'ArrowRight', 'ArrowRight']))
-    .toEqual(['card:language', 'card:subtitles', 'card:subtitles']);
-  // Straight down the third column; a short row gives its last card.
-  expect(await walk(['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']))
-    .toEqual(['card:hide-series', 'card:clear-series', 'card:data', 'card:time-format']);
-  // And back up the first column to the title's Back button, then the top bar.
-  expect(await walk(['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp']))
-    .toEqual(['card:data', 'card:clear-channels', 'card:hide-live', 'card:parental', 'prefs-back']);
+  await expect(page.locator('.prefs-detail-title')).toHaveText('Parental control');
+  await expect(page.locator('.prefs-detail-ok')).toHaveText('Press OK to change');
+  await page.keyboard.press('ArrowRight');
+  expect(await at()).toBe('card:parental');
+
+  // Up from the first card reaches Back; the detail keeps the last card crossed on the way.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  expect(await at()).toBe('prefs-back');
+  await expect(page.locator('.prefs-detail-title')).toHaveText('Device information');
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('.tab-bar-item.focused')).toHaveCount(1);
 
   // The title is back on screen with the first row.
   const title = (await page.locator('#view-prefs .prefs-title').boundingBox())!;
   expect(title.y).toBeGreaterThan(96);
-  // Each card appears once.
+  // Each menu entry appears once.
   const titles = await page.locator('#view-prefs .prefs-card-title').allTextContents();
   expect(new Set(titles).size).toBe(titles.length);
 });

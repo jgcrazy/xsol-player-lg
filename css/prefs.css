@@ -1,5 +1,5 @@
-/* The Settings card screen: a title, groups of cards in three columns, and the
-   device identifiers at the bottom. */
+/* The Settings screen: a menu column on the left, and a detail pane on the
+   right that describes whatever the menu focus is on. */
 .prefs-view {
   width: 1920px;
   height: 100%;
@@ -13,6 +13,71 @@
     radial-gradient(900px 500px at 20% 30%, rgba(214, 150, 60, 0.08), transparent 70%),
     radial-gradient(800px 520px at 90% 95%, rgba(110, 70, 140, 0.08), transparent 70%),
     #0d0b0a;
+}
+.prefs-view-split { flex-direction: row; gap: 56px; }
+
+.prefs-menu-col {
+  flex: 0 0 660px;
+  width: 660px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.prefs-view-split .prefs-title { font-size: 52px; }
+
+.prefs-detail {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 46px 0 46px;
+  padding: 44px 56px 48px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.008));
+}
+.prefs-detail-title {
+  margin: 0;
+  font-family: "Newsreader", serif;
+  font-weight: 300;
+  font-size: 42px;
+  letter-spacing: -0.8px;
+  color: #f2ece2;
+}
+.prefs-detail-desc {
+  margin: 18px 0 0;
+  max-width: 820px;
+  font-size: 20px;
+  line-height: 1.55;
+  color: #bdb4a7;
+}
+.prefs-info-section {
+  margin-top: 38px;
+  font-size: 11px; font-weight: 700; letter-spacing: 3.5px; text-transform: uppercase;
+  color: #e8b65f;
+}
+.prefs-info-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 15px 0 13px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.prefs-info-label { flex: 0 0 auto; font-size: 19px; color: #a39a8d; }
+.prefs-info-value {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: 21px; font-weight: 600; letter-spacing: 0.3px;
+  color: #f2ece2;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.prefs-detail-value { text-align: left; font-size: 23px; }
+.prefs-detail-ok {
+  margin-top: 30px;
+  font-family: "Newsreader", serif; font-style: italic;
+  font-size: 17px;
+  color: #8a8178;
 }
 
 .prefs-view button { font-family: inherit; }
@@ -64,18 +129,17 @@
 }
 .prefs-group-rule { flex: 1; height: 1px; background: rgba(255, 255, 255, 0.06); }
 
-/* Three equal columns without Grid: fixed-width cards that wrap. */
-.prefs-grid { margin: 16px -10px -20px; display: flex; flex-wrap: wrap; }
+/* The menu: one full-width row per option. */
+.prefs-grid { margin: 14px 0 0; display: flex; flex-direction: column; }
 .prefs-card {
-  flex: 0 0 581px;
-  width: 581px;
-  height: 116px;
-  margin: 0 10px 20px;
+  width: 100%;
+  height: 84px;
+  margin: 0 0 10px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 22px;
-  padding: 0 28px;
+  gap: 20px;
+  padding: 0 24px;
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 14px;
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
@@ -92,8 +156,8 @@
 .prefs-card.is-soon { opacity: 0.5; cursor: default; }
 
 .prefs-card-icon {
-  flex: 0 0 56px;
-  width: 56px; height: 56px;
+  flex: 0 0 48px;
+  width: 48px; height: 48px;
   box-sizing: border-box;
   display: flex; align-items: center; justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -141,16 +205,6 @@
   border-color: rgba(232, 182, 95, 0.5);
   background: rgba(232, 182, 95, 0.08);
 }
-
-.prefs-foot {
-  flex: 0 0 96px;
-  display: flex; align-items: center; justify-content: center;
-  gap: 64px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-.prefs-foot-item { display: flex; align-items: baseline; gap: 18px; }
-.prefs-foot-label { font-size: 14px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #a39a8d; }
-.prefs-foot-value { font-size: 26px; font-weight: 700; letter-spacing: 1px; color: #f2ece2; }
 
 /* The list a "hide categories" card opens. */
 .prefs-picker-hint {

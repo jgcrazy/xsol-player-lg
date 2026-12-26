@@ -4,14 +4,16 @@ import { SpatialNav } from '../navigation/spatial-nav';
 import { StorageService } from '../services/storage-service';
 import { ActivationService } from '../services/xsol/activation-service';
 import { WatchProgressSync } from '../services/xsol/watch-progress-sync';
+import { isLunaAvailable, lunaRequest, type LunaResponse } from '../services/luna';
 import { html, raw, type Safe } from '../utils/dom';
 import { morph } from '../utils/morph';
-import { localeOptions, t, tp, type TextMessageKey } from '../i18n';
+import { isSourceEnabled } from '../utils/playlist';
+import { getLocale, localeOptions, t, tp, type TextMessageKey } from '../i18n';
 import { ConfirmationPrompt } from './confirmation-prompt';
 import type { SettingsCategory } from './settings';
 import {
   APPEARANCE_ICON, BELL_ICON, CAPTIONS_ICON, CHECK_ICON, CHEVRON_LEFT_ICON, CLOCK_ICON, CLOUD_ICON, DATABASE_ICON,
-  EYE_OFF_ICON, GLOBE_ICON, GUIDE_ICON, LOCK_ICON, PLAYBACK_ICON, REFRESH_ICON, SOURCES_ICON, TRASH_ICON,
+  EYE_OFF_ICON, GLOBE_ICON, GUIDE_ICON, INFO_ICON, LOCK_ICON, PLAYBACK_ICON, REFRESH_ICON, SOURCES_ICON, TRASH_ICON,
 } from './icons';
 
 /** The option screens a card can open, one per category. */
@@ -61,6 +63,10 @@ interface Card {
   icon: string;
   title: TextMessageKey;
   subtitle: () => string;
+  /** What this option is, in the words the detail pane shows the customer. */
+  desc: TextMessageKey;
+  /** What the OK key does here; 'none' = informational only. */
+  ok: 'change' | 'open' | 'clear' | 'none';
   /** null = no switch; otherwise its state. */
   on?: () => boolean;
   /** Greyed out, not selectable. */
@@ -73,10 +79,38 @@ interface Group {
   cards: Card[];
 }
 
-const CARDS_PER_ROW = 3;
+// One card per menu row: the left column is a single vertical list.
+const CARDS_PER_ROW = 1;
+
+const OK_HINTS: Record<Exclude<Card['ok'], 'none'>, TextMessageKey> = {
+  change: 'prefs.ok.change',
+  open: 'prefs.ok.open',
+  clear: 'prefs.ok.clear',
+};
 
 function formatKey(key: string): string {
   return key.length === 6 ? `${key.slice(0, 3)} ${key.slice(3)}` : key;
+}
+
+// The panel sends either "YYYY-MM-DD HH:MM:SS" or an ISO timestamp.
+function panelDate(value: string): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value.indexOf('T') === -1 ? value.replace(' ', 'T') : value);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function shortDate(date: Date): string {
+  try {
+    return date.toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
+  } catch {
+    return date.toLocaleDateString();
+  }
+}
+
+interface SystemInfoResponse extends LunaResponse {
+  modelName?: string;
+  sdkVersion?: string;
+  firmwareVersion?: string;
 }
 
 /**
@@ -90,12 +124,16 @@ export class Preferences {
   private opened = false;
   private picker: Picker | null = null;
   private changedKinds: Partial<Record<CategoryKind, true>> = {};
+  /** The card the right-hand pane describes; follows the menu focus. */
+  private detailId = 'device-info';
+  private sysInfo: { model: string; system: string } | null = null;
+  private sysInfoRequested = false;
 
   constructor(
     private container: HTMLElement,
     private handlers: PreferencesHandlers,
   ) {
-    this.nav = new SpatialNav(container);
+    this.nav = new SpatialNav(container, (el) => this.onMenuFocus(el));
     this.container.setAttribute('data-self-activate', '');
     this.container.addEventListener('click', (event: MouseEvent) => {
       if (this.prompt.visible) return;
@@ -108,6 +146,7 @@ export class Preferences {
 
   open(): void {
     this.opened = true;
+    this.fetchSystemInfo();
     this.render();
     const first = this.container.querySelector<HTMLElement>('.prefs-card[data-focusable]');
     if (first) this.nav.focus(first);
@@ -249,6 +288,8 @@ export class Preferences {
       icon: EYE_OFF_ICON,
       title,
       subtitle: () => (count > 0 ? tp('prefs.hiddenCount', count) : t('prefs.allVisible')),
+      desc: 'prefs.desc.hideCategories',
+      ok: 'open',
       on: () => count > 0,
       run: () => { void this.openPicker(id, title, kind); },
     };
@@ -382,6 +423,8 @@ export class Preferences {
       icon: TRASH_ICON,
       title,
       subtitle: () => (count > 0 ? tp(unit, count) : t('prefs.empty')),
+      desc: 'prefs.desc.clearHistory',
+      ok: 'clear',
       run: () => {
         if (count === 0) return;
         this.confirm(t(title), t('prefs.clearConfirm'), () => {
@@ -399,6 +442,20 @@ export class Preferences {
     const reminders = this.handlers.reminderCount();
     return [
       {
+        title: 'prefs.group.device',
+        cards: [
+          {
+            id: 'device-info',
+            icon: INFO_ICON,
+            title: 'prefs.deviceInfo',
+            subtitle: () => this.accountStatus(),
+            desc: 'prefs.desc.deviceInfo',
+            ok: 'none',
+            run: () => {},
+          },
+        ],
+      },
+      {
         title: 'prefs.group.privacy',
         cards: [
           {
@@ -406,6 +463,8 @@ export class Preferences {
             icon: LOCK_ICON,
             title: 'prefs.parental',
             subtitle: () => t(this.handlers.parentalEnabled() ? 'prefs.parentalOn' : 'prefs.parentalOff'),
+            desc: 'prefs.desc.parental',
+            ok: 'change',
             on: () => this.handlers.parentalEnabled(),
             run: () => this.handlers.onToggleParental(),
           },
@@ -414,6 +473,8 @@ export class Preferences {
             icon: GLOBE_ICON,
             title: 'prefs.language',
             subtitle: () => this.languageLabel(),
+            desc: 'prefs.desc.language',
+            ok: 'change',
             run: () => this.cycleLanguage(),
           },
           {
@@ -423,6 +484,8 @@ export class Preferences {
             subtitle: () => (subtitlesReady
               ? (subtitles.preferredLanguage || t('prefs.configured'))
               : t('prefs.notConfigured')),
+            desc: 'prefs.desc.subtitles',
+            ok: 'open',
             run: () => this.handlers.onOpenPane('subtitles'),
           },
           this.hideCard('hide-live', 'prefs.hideLive', 'live'),
@@ -453,6 +516,8 @@ export class Preferences {
             icon: DATABASE_ICON,
             title: 'settings.dataManagement',
             subtitle: () => t('prefs.dataHint'),
+            desc: 'prefs.desc.data',
+            ok: 'open',
             run: () => this.handlers.onOpenPane('data'),
           },
         ],
@@ -465,6 +530,8 @@ export class Preferences {
             icon: CLOCK_ICON,
             title: 'prefs.timeFormat',
             subtitle: () => t(StorageService.getTimeFormat() === '12h' ? 'prefs.time12' : 'prefs.time24'),
+            desc: 'prefs.desc.timeFormat',
+            ok: 'change',
             run: () => {
               StorageService.setTimeFormat(StorageService.getTimeFormat() === '12h' ? '24h' : '12h');
               this.handlers.onTimeFormatChanged();
@@ -476,6 +543,8 @@ export class Preferences {
             icon: REFRESH_ICON,
             title: 'prefs.autoRefresh',
             subtitle: () => t(refreshOn ? 'prefs.enabled' : 'prefs.disabled'),
+            desc: 'prefs.desc.autoRefresh',
+            ok: 'change',
             on: () => refreshOn,
             run: () => this.toggleRefresh(),
           },
@@ -484,6 +553,8 @@ export class Preferences {
             icon: PLAYBACK_ICON,
             title: 'settings.playback',
             subtitle: () => t('prefs.playbackHint'),
+            desc: 'prefs.desc.playback',
+            ok: 'open',
             run: () => this.handlers.onOpenPane('playback'),
           },
           {
@@ -496,6 +567,8 @@ export class Preferences {
               if (!StorageService.getCloudSync()) return t('prefs.disabled');
               return t(WatchProgressSync.isEnabled() ? 'prefs.cloudLinked' : 'prefs.cloudWaiting');
             },
+            desc: 'prefs.desc.cloud',
+            ok: 'change',
             on: () => StorageService.getCloudSync(),
             run: () => this.toggleCloudSync(),
           },
@@ -509,6 +582,8 @@ export class Preferences {
             icon: SOURCES_ICON,
             title: 'settings.sources',
             subtitle: () => t('prefs.streamHint'),
+            desc: 'prefs.desc.stream',
+            ok: 'open',
             run: () => this.handlers.onOpenPane('sources'),
           },
           {
@@ -516,6 +591,8 @@ export class Preferences {
             icon: CHECK_ICON,
             title: 'settings.channelHealth',
             subtitle: () => t('prefs.healthHint'),
+            desc: 'prefs.desc.health',
+            ok: 'open',
             run: () => this.handlers.onOpenPane('channels'),
           },
           {
@@ -523,6 +600,8 @@ export class Preferences {
             icon: GUIDE_ICON,
             title: 'settings.guide',
             subtitle: () => t('prefs.guideHint'),
+            desc: 'prefs.desc.guide',
+            ok: 'open',
             run: () => this.handlers.onOpenPane('guide'),
           },
           {
@@ -530,6 +609,8 @@ export class Preferences {
             icon: APPEARANCE_ICON,
             title: 'settings.appearance',
             subtitle: () => t('prefs.appearanceHint'),
+            desc: 'prefs.desc.appearance',
+            ok: 'open',
             run: () => this.handlers.onOpenPane('appearance'),
           },
           {
@@ -537,6 +618,8 @@ export class Preferences {
             icon: BELL_ICON,
             title: 'prefs.reminders',
             subtitle: () => (reminders > 0 ? tp('prefs.reminderCount', reminders) : t('prefs.empty')),
+            desc: 'prefs.desc.reminders',
+            ok: 'open',
             run: () => this.handlers.onOpenReminders(),
           },
           {
@@ -544,6 +627,8 @@ export class Preferences {
             icon: CLOCK_ICON,
             title: 'prefs.timezone',
             subtitle: () => t('prefs.timezoneHint'),
+            desc: 'prefs.desc.clock',
+            ok: 'open',
             run: () => this.handlers.onOpenPane('guide'),
           },
         ],
@@ -566,6 +651,110 @@ export class Preferences {
             <span class="prefs-switch-dot"></span><span>${t(on ? 'prefs.on' : 'prefs.off')}</span>
           </span>`}
       </button>`;
+  }
+
+  // The right-hand pane mirrors the menu focus; only a card focus changes it,
+  // so walking up to the Back button keeps the last description on screen.
+  private onMenuFocus(el: HTMLElement | null): void {
+    const key = el?.dataset.key ?? '';
+    if (key.indexOf('card:') !== 0) return;
+    const id = key.slice(5);
+    if (id === this.detailId) return;
+    this.detailId = id;
+    this.renderDetailPane();
+  }
+
+  private renderDetailPane(): void {
+    const pane = this.container.querySelector<HTMLElement>('.prefs-detail');
+    if (pane) morph(pane, this.detailBody());
+  }
+
+  private fetchSystemInfo(): void {
+    if (this.sysInfoRequested || !isLunaAvailable()) return;
+    this.sysInfoRequested = true;
+    lunaRequest<SystemInfoResponse>('luna://com.webos.service.tv.systemproperty', {
+      method: 'getSystemInfo',
+      parameters: { keys: ['modelName', 'sdkVersion', 'firmwareVersion'] },
+      onSuccess: (response) => {
+        this.sysInfo = {
+          model: (response.modelName ?? '').trim(),
+          system: (response.sdkVersion ?? response.firmwareVersion ?? '').trim(),
+        };
+        if (this.opened && !this.picker) this.renderDetailPane();
+      },
+    });
+  }
+
+  private accountStatus(): string {
+    const snapshot = ActivationService.snapshot;
+    if (snapshot.status === 'active') {
+      if (snapshot.lifetime) return `${t('access.status.active')} · ${t('access.detail.lifetime')}`;
+      const date = panelDate(snapshot.expiryDate);
+      return date ? t('prefs.activeUntil', { date: shortDate(date) }) : t('access.status.active');
+    }
+    return t(`access.status.${snapshot.status}` as TextMessageKey);
+  }
+
+  private listName(): string {
+    const fromPanel = ActivationService.snapshot.playlistName;
+    if (fromPanel) return fromPanel;
+    const enabled = StorageService.getPlaylists().filter(isSourceEnabled);
+    return enabled.length ? (enabled[0].name || enabled[0].url) : '—';
+  }
+
+  private detailCard(): Card {
+    const groups = this.groups();
+    for (let g = 0; g < groups.length; g++) {
+      for (let c = 0; c < groups[g].cards.length; c++) {
+        if (groups[g].cards[c].id === this.detailId) return groups[g].cards[c];
+      }
+    }
+    return groups[0].cards[0];
+  }
+
+  private infoRow(label: string, value: string, id = ''): Safe {
+    return html`
+      <div class="prefs-info-row">
+        <span class="prefs-info-label">${label}</span>
+        <span class="prefs-info-value" ${id ? raw(`id="${id}"`) : ''}>${value}</span>
+      </div>`;
+  }
+
+  private deviceDetailBody(): Safe {
+    const snapshot = ActivationService.snapshot;
+    const dash = (value: string) => value || '—';
+    return html`
+      <h2 class="prefs-detail-title">${t('prefs.deviceInfo')}</h2>
+      <div class="prefs-info-section">${t('prefs.section.account')}</div>
+      ${this.infoRow(t('prefs.status'), this.accountStatus())}
+      <div class="prefs-info-section">${t('prefs.section.device')}</div>
+      ${this.infoRow(t('prefs.mac'), dash(snapshot.deviceId), 'prefs-mac')}
+      ${this.infoRow(t('prefs.deviceKey'), snapshot.manageKey ? formatKey(snapshot.manageKey) : '—', 'prefs-key')}
+      ${this.infoRow(t('prefs.model'), dash(this.sysInfo?.model ?? ''))}
+      ${this.infoRow(t('prefs.system'), this.sysInfo?.system ? `webOS ${this.sysInfo.system}` : 'webOS')}
+      ${this.infoRow(t('prefs.appVersion'), CONFIG.VERSION)}
+      <div class="prefs-info-section">${t('prefs.section.list')}</div>
+      ${this.infoRow(t('prefs.listInUse'), this.listName())}
+    `;
+  }
+
+  private detailBody(): Safe {
+    const card = this.detailCard();
+    if (card.id === 'device-info') return this.deviceDetailBody();
+    const on = card.on ? card.on() : null;
+    return html`
+      <h2 class="prefs-detail-title">${t(card.title)}</h2>
+      <p class="prefs-detail-desc">${t(card.desc)}</p>
+      <div class="prefs-info-section">${t('prefs.currentValue')}</div>
+      <div class="prefs-info-row">
+        <span class="prefs-info-value prefs-detail-value">${card.subtitle()}</span>
+        ${on === null ? '' : html`
+          <span class="prefs-switch ${on ? 'is-on' : ''}">
+            <span class="prefs-switch-dot"></span><span>${t(on ? 'prefs.on' : 'prefs.off')}</span>
+          </span>`}
+      </div>
+      ${card.ok === 'none' ? '' : html`<div class="prefs-detail-ok">${t(OK_HINTS[card.ok])}</div>`}
+    `;
   }
 
   private pickerBody(picker: Picker): Safe {
@@ -600,7 +789,6 @@ export class Preferences {
 
   private render(): void {
     const focusedKey = this.nav.focused?.dataset.key ?? '';
-    const snapshot = ActivationService.snapshot;
     if (this.picker) {
       morph(this.container, html`
         <div class="prefs-view prefs-view-picker">
@@ -611,8 +799,8 @@ export class Preferences {
       return;
     }
     morph(this.container, html`
-      <div class="prefs-view">
-        <div class="prefs-scroll">
+      <div class="prefs-view prefs-view-split">
+        <div class="prefs-menu-col">
           <header class="prefs-head">
             <button class="prefs-back" data-focusable data-key="prefs-back" data-prefs-action="back"
                     aria-label="${t('common.back')}">${raw(CHEVRON_LEFT_ICON)}</button>
@@ -621,28 +809,20 @@ export class Preferences {
               <h1 class="prefs-title">${t('common.settings')}</h1>
             </div>
           </header>
-          ${this.groups().map((group) => html`
-            <section class="prefs-group" data-key="group:${group.title}">
-              <div class="prefs-group-head">
-                <span class="prefs-group-title">${t(group.title)}</span>
-                <span class="prefs-group-rule"></span>
-              </div>
-              <div class="prefs-grid" data-nav-container>
-                ${group.cards.map((card) => this.card(card))}
-              </div>
-            </section>`)}
+          <div class="prefs-scroll">
+            ${this.groups().map((group) => html`
+              <section class="prefs-group" data-key="group:${group.title}">
+                <div class="prefs-group-head">
+                  <span class="prefs-group-title">${t(group.title)}</span>
+                  <span class="prefs-group-rule"></span>
+                </div>
+                <div class="prefs-grid" data-nav-container>
+                  ${group.cards.map((card) => this.card(card))}
+                </div>
+              </section>`)}
+          </div>
         </div>
-        <footer class="prefs-foot">
-          <div class="prefs-foot-item">
-            <span class="prefs-foot-label">${t('prefs.mac')}</span>
-            <span class="prefs-foot-value" id="prefs-mac">${snapshot.deviceId || '—'}</span>
-          </div>
-          <div class="prefs-foot-item">
-            <span class="prefs-foot-label">${t('prefs.deviceKey')}</span>
-            <span class="prefs-foot-value" id="prefs-key">${
-              snapshot.manageKey ? formatKey(snapshot.manageKey) : '—'}</span>
-          </div>
-        </footer>
+        <aside class="prefs-detail">${this.detailBody()}</aside>
       </div>
     `);
     this.refocus(focusedKey);
