@@ -214,8 +214,10 @@
   margin-left: 6px;
 }
 
+/* A margin, not padding: the scrollport itself ends above the hint bar, so a
+   row never slides underneath it — mid-scroll included. */
 .has-channel-hints .channel-main {
-  padding-bottom: 64px;
+  margin-bottom: 62px;
 }
 
 .channel-list-scroll {
