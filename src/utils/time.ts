@@ -80,6 +80,23 @@ export function parseXmltvOffsetMinutes(str: string | null): number | null {
   return sign * (parseInt(m[2], 10) * 60 + parseInt(m[3], 10));
 }
 
+// Manual correction for a TV whose clock is set wrong (commonly ±1h): shifts
+// the app's wall-clock "now" — the on-screen clocks, the guide's live/past
+// boundaries and catch-up availability. Timers, caches and retry intervals
+// keep using the raw Date.now().
+// shortcut: Activity Manager reminders still fire on the TV clock; compensate
+// in reminder-service if customers with an offset hit mistimed alerts.
+let clockOffsetMin = 0;
+
+export function setClockOffset(minutes: number): void {
+  clockOffsetMin = minutes;
+}
+
+/** The app's wall-clock "now" in ms: the TV clock plus the user's correction. */
+export function appNow(): number {
+  return Date.now() + clockOffsetMin * 60000;
+}
+
 export type TimeFormat = '24h' | '12h';
 let timeFormat: TimeFormat = '24h';
 
@@ -171,12 +188,12 @@ export function getTimeSlots(startTime: Date, hours: number, slotMinutes = 30): 
 }
 
 export function isNow(start: Date, stop: Date): boolean {
-  const now = Date.now();
+  const now = appNow();
   return start.getTime() <= now && stop.getTime() > now;
 }
 
 export function getProgress(start: Date, stop: Date): number {
-  const now = Date.now();
+  const now = appNow();
   const total = stop.getTime() - start.getTime();
   if (total <= 0) return 0;
   return Math.max(0, Math.min(1, (now - start.getTime()) / total));

@@ -19,7 +19,7 @@ import {
   rankPreparedTopK,
 } from '../utils/channel-search';
 import { channelKey, legacyChannelKey } from '../utils/channel';
-import { formatDayLabel, formatTime } from '../utils/time';
+import { appNow, formatDayLabel, formatTime } from '../utils/time';
 import { showToast } from './toast';
 import { CatchupResumePrompt } from './catchup-resume-prompt';
 import { CONFIG } from '../config';
@@ -827,7 +827,7 @@ export class Search {
 
   private programRow(result: ProgramResult, index: number): ReturnType<typeof html> {
     const { channel, programme } = result;
-    const now = Date.now();
+    const now = appNow();
     const state = programme.stop.getTime() <= now ? 'past' : programme.start.getTime() > now ? 'future' : 'live';
     const day = formatDayLabel(programme.start);
     const action = state === 'live'
@@ -853,7 +853,7 @@ export class Search {
     const result = this.visiblePrograms[index];
     if (!result) return;
     const { channel, programme } = result;
-    const now = Date.now();
+    const now = appNow();
     if (programme.start.getTime() > now && ReminderService.supported) {
       const key = channelKey(channel);
       const startMs = programme.start.getTime();
@@ -913,7 +913,7 @@ export class Search {
   private playProgram(result: ProgramResult, resumeSecs?: number): void {
     const { channel, channelIndex, programme } = result;
     let catchup: CatchupInfo | undefined;
-    if (programme.stop.getTime() <= Date.now() &&
+    if (programme.stop.getTime() <= appNow() &&
         XtreamArchiveService.isAvailable(channel, programme.start.getTime())) {
       catchup = {
         start: Math.floor(programme.start.getTime() / 1000),

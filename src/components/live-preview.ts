@@ -15,7 +15,7 @@ import { channelKey } from '../utils/channel';
 import { html, raw, show, hide, type Safe } from '../utils/dom';
 import { morph } from '../utils/morph';
 import { isSourceEnabled } from '../utils/playlist';
-import { addDisplayDays, formatTime, startOfDisplayDay } from '../utils/time';
+import { addDisplayDays, appNow, formatTime, startOfDisplayDay } from '../utils/time';
 import type { ChannelList } from './channel-list';
 import {
   favoriteIcon,
@@ -439,7 +439,7 @@ export class LivePreview {
   private render(): void {
     const state = this.state;
     if (!state) return;
-    const now = new Date();
+    const now = new Date(appNow());
     const epgId = EpgService.findChannelId(state.channel);
     const program = epgId ? EpgService.getNowPlaying(epgId) : null;
     const dayStart = startOfDisplayDay(now);

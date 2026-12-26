@@ -858,6 +858,15 @@ export const StorageService = {
     set('time_format', format);
   },
 
+  /** Manual clock correction in minutes for a TV whose clock is set wrong. */
+  getClockOffsetMinutes(): number {
+    const value = get<unknown>('clock_offset_min', 0);
+    return typeof value === 'number' && isFinite(value) ? value : 0;
+  },
+  setClockOffsetMinutes(minutes: number): void {
+    set('clock_offset_min', minutes);
+  },
+
   /** The viewer's own switch for watch-progress sync. On unless they turned it off. */
   getCloudSync(): boolean {
     return get<unknown>('cloud_sync', true) !== false;

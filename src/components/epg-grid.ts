@@ -18,7 +18,7 @@ import { ReminderService } from '../services/reminder-service';
 import { XtreamArchiveService } from '../services/xtream-archive';
 import { CatchupResumePrompt } from './catchup-resume-prompt';
 import { showToast } from './toast';
-import { formatTime, formatDayLabel, displayDayKey, startOfDisplayDay, addDisplayDays, formatDuration } from '../utils/time';
+import { appNow, formatTime, formatDayLabel, displayDayKey, startOfDisplayDay, addDisplayDays, formatDuration } from '../utils/time';
 import { rankByName } from '../utils/channel-search';
 import { CONFIG } from '../config';
 import { bellIcon, CHEVRON_LEFT_ICON, REPLAY_ICON, SEARCH_ICON } from './icons';
@@ -212,7 +212,7 @@ export class EpgGrid {
 
   private findTodayIndex(options: Date[]): number {
     if (!options.length) return 0;
-    const todayMs = startOfDisplayDay(new Date()).getTime();
+    const todayMs = startOfDisplayDay(new Date(appNow())).getTime();
     for (let i = 0; i < options.length; i++) {
       if (options[i].getTime() === todayMs) return i;
     }
@@ -425,7 +425,7 @@ export class EpgGrid {
       this.renderedDateOptions = dateOptions;
       this.selectedDayMs = dateOptions[this.selectedDay].getTime();
     }
-    const todayMs = startOfDisplayDay(new Date()).getTime();
+    const todayMs = startOfDisplayDay(new Date(appNow())).getTime();
     const programmes = this.getCurrentProgrammes();
     this.programmeCount = programmes.length;
     // A refresh can shorten the day under the focus; keep it on a real row.
@@ -632,7 +632,7 @@ export class EpgGrid {
                   ${programmes.slice(programmeRange.start, programmeRange.end).map((p, offset) => {
                     const i = programmeRange.start + offset;
                     const foc = i === this.focusProg && this.focusCol === 'programmes';
-                    const now = Date.now();
+                    const now = appNow();
                     const startMs = p.start.getTime();
                     const stopMs = p.stop.getTime();
                     // Three temporal states drive the row's color: aired (replayable
@@ -989,7 +989,7 @@ export class EpgGrid {
   }
 
   private playProgramme(channelIndex: number, prog: Programme, resumeSecs?: number): void {
-    const now = Math.floor(Date.now() / 1000);
+    const now = Math.floor(appNow() / 1000);
     const progStart = Math.floor(prog.start.getTime() / 1000);
     const progStop = Math.floor(prog.stop.getTime() / 1000);
 
@@ -1013,11 +1013,11 @@ export class EpgGrid {
   private async activateFocusedProgramme(): Promise<void> {
     const prog = this.getCurrentProgrammes()[this.focusProg];
     if (!prog) return;
-    if (prog.start.getTime() > Date.now()) { this.toggleReminder(); return; }
+    if (prog.start.getTime() > appNow()) { this.toggleReminder(); return; }
 
     const channelIndex = this.selectedChannelIdx;
     const channel = PlaylistService.channels[channelIndex];
-    const isPast = prog.stop.getTime() <= Date.now();
+    const isPast = prog.stop.getTime() <= appNow();
     if (isPast && channel?.catchupAccountId && channel.catchupStreamId) {
       try {
         await XtreamArchiveService.load(channel);

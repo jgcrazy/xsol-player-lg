@@ -12,7 +12,7 @@ import {
   TV_ICON,
 } from './icons';
 import { getLocale, t } from '../i18n';
-import { formatClock } from '../utils/time';
+import { appNow, formatClock } from '../utils/time';
 
 // Cap for the expanded inline search box.
 export const SEARCH_INPUT_MAX_WIDTH = 600;
@@ -175,7 +175,7 @@ export class TabBar {
     const time = this.el?.querySelector<HTMLElement>('.tab-bar-time');
     const date = this.el?.querySelector<HTMLElement>('.tab-bar-date');
     if (!time || !date) return;
-    const now = new Date();
+    const now = new Date(appNow());
     time.textContent = formatClock(now.getHours(), now.getMinutes());
     date.textContent = shortDate(now);
   }
@@ -364,7 +364,7 @@ export class TabBar {
     const searchIdx = this.sections.findIndex((s) => s.id === 'search');
     const iconFocused = this._focused && this.focusIndex === searchIdx && !this.searchExpanded;
     const activeItem = barItemFor(this.active);
-    const now = new Date();
+    const now = new Date(appNow());
     const brandSplit = CONFIG.APP_NAME.indexOf(' ');
     const brandLead = brandSplit < 0 ? CONFIG.APP_NAME : CONFIG.APP_NAME.slice(0, brandSplit);
     const brandRest = brandSplit < 0 ? '' : CONFIG.APP_NAME.slice(brandSplit);

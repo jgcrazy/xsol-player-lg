@@ -15,6 +15,7 @@ import {
   truncateDescription,
 } from '../parsers/xmltv-parser';
 import { createLogger } from '../utils/logger';
+import { appNow } from '../utils/time';
 import { EpgTimeIndex } from '../utils/epg-time-index';
 import { CONFIG } from '../config';
 import {
@@ -264,11 +265,11 @@ class EpgServiceImpl {
   }
 
   getNowPlaying(channelId: string): Programme | null {
-    return this.getTimeIndex(channelId)?.currentAt(Date.now()) ?? null;
+    return this.getTimeIndex(channelId)?.currentAt(appNow()) ?? null;
   }
 
   getUpcoming(channelId: string, count = 5): Programme[] {
-    return this.getTimeIndex(channelId)?.upcomingAfter(Date.now(), count) ?? [];
+    return this.getTimeIndex(channelId)?.upcomingAfter(appNow(), count) ?? [];
   }
 
   getProgrammesStartingInRange(channelId: string, from: number, to: number): Programme[] {
@@ -1053,7 +1054,7 @@ function filterParsedEpg(
   const programmes: Record<string, Programme[]> = {};
   let changed = false;
   let trimmedAny = false;
-  const now = Date.now();
+  const now = appNow();
   const todayCutoff = epgPastCutoff(now, 0);
   for (const id in data.programmes) {
     if (!accepted.has(id)) {

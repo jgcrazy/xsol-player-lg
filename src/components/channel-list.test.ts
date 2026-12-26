@@ -188,6 +188,8 @@ describe('ChannelList.render', () => {
     });
     list.render();
     expect(container.querySelector('.preview-list-hints')).toBeNull();
+    expect(container.querySelector('.channel-view')?.classList.contains('has-channel-hints'))
+      .toBe(false);
   });
 
   it('keeps one stable live-preview hint set across list and control focus', () => {
@@ -196,6 +198,9 @@ describe('ChannelList.render', () => {
       getPreviewHintState: () => 'active',
     });
     list.render();
+    // The hint bar overlays the list bottom; the list must reserve room for it.
+    expect(container.querySelector('.channel-view')?.classList.contains('has-channel-hints'))
+      .toBe(true);
     expect(container.querySelector('.preview-list-hints')?.textContent).toContain('Open preview');
     expect(container.querySelector('.preview-list-hints')?.textContent).toContain('Preview controls');
     expect(container.querySelector('[data-preview-list-close] .key-back svg')).not.toBeNull();

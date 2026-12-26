@@ -3,6 +3,7 @@ import { CONFIG } from '../config';
 import { StorageService } from './storage-service';
 import { createXtreamClient } from './xtream-client';
 import { isSourceEnabled } from '../utils/playlist';
+import { appNow } from '../utils/time';
 
 type Availability = Map<number, boolean> | null;
 
@@ -80,11 +81,12 @@ export const XtreamArchiveService = {
   getCached: cached,
   load,
 
-  isAvailable(channel: Channel, startMs: number, now = Date.now()): boolean {
+  isAvailable(channel: Channel, startMs: number, now = appNow()): boolean {
     if (!channel.catchupSource) return false;
     if (channel.catchupDays > 0 && startMs < now - channel.catchupDays * 86400000) return false;
     if (!keyFor(channel)) return true;
-    const availability = cached(channel, now);
+    // The cache TTL runs on the raw clock; only the replay window shifts.
+    const availability = cached(channel);
     if (availability === undefined || availability === null) return true;
     return matchingAvailability(availability, Math.floor(startMs / 1000)) !== false;
   },

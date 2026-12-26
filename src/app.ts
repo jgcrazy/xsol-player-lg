@@ -51,7 +51,7 @@ import { ReminderPrompt } from './components/reminder-prompt';
 import { ConfirmationPrompt } from './components/confirmation-prompt';
 import { watchNetwork } from './services/network-status';
 import { ReminderManager } from './components/reminder-manager';
-import { setDisplayTz, setTimeFormat } from './utils/time';
+import { setClockOffset, setDisplayTz, setTimeFormat } from './utils/time';
 import { initTheme, applyTheme, applyOverlayStyle, applyTextSize } from './services/theme-service';
 import { applyAnimationMode } from './services/motion-service';
 import { channelKey } from './utils/channel';
@@ -132,6 +132,7 @@ class App {
     if (initialLoadingText) initialLoadingText.textContent = t('common.loading');
     initTheme();
     setTimeFormat(StorageService.getTimeFormat());
+    setClockOffset(StorageService.getClockOffsetMinutes());
     this.views = {
       channels: $('#view-channels')!,
       player: $('#view-player')!,
@@ -238,6 +239,7 @@ class App {
       onToggleParental: () => this.toggleParental(),
       onTimeFormatChanged: () => {
         setTimeFormat(StorageService.getTimeFormat());
+        setClockOffset(StorageService.getClockOffsetMinutes());
         this.tabBar.refresh();
         this.channelList.render();
       },

@@ -5,7 +5,7 @@ import { ActivationService } from '../services/xsol/activation-service';
 import { html, raw, type Safe } from '../utils/dom';
 import { morph } from '../utils/morph';
 import { getLocale, t, type TextMessageKey } from '../i18n';
-import { formatClock } from '../utils/time';
+import { appNow, formatClock } from '../utils/time';
 import {
   ACCESS_ICON,
   ARROW_RIGHT_ICON,
@@ -230,7 +230,7 @@ export class Home {
   private render(): void {
     if (!this.opened) return;
     const data = this.handlers.getData();
-    const now = new Date();
+    const now = new Date(appNow());
     const focusedKey = this.focusKey();
     const last = data.lastWatched;
     const longDate = localized(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

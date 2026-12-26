@@ -16,11 +16,33 @@ import {
   formatClock,
   getTimeFormat,
   setTimeFormat,
+  appNow,
+  setClockOffset,
 } from './time';
 
 // Display state is module-global; keep tests in the default 'device' mode.
 afterEach(() => {
   setDisplayTz('device', null);
+  setClockOffset(0);
+});
+
+describe('clock offset', () => {
+  it('shifts the app wall clock by the configured minutes', () => {
+    const before = Date.now();
+    setClockOffset(60);
+    const shifted = appNow();
+    expect(shifted).toBeGreaterThanOrEqual(before + 60 * 60000);
+    expect(shifted).toBeLessThan(before + 60 * 60000 + 1000);
+  });
+
+  it('moves the live window: a programme an hour ahead becomes "now" at +1h', () => {
+    const start = new Date(Date.now() + 30 * 60000);
+    const stop = new Date(Date.now() + 90 * 60000);
+    expect(isNow(start, stop)).toBe(false);
+    setClockOffset(60);
+    expect(isNow(start, stop)).toBe(true);
+    expect(getProgress(start, stop)).toBeGreaterThan(0);
+  });
 });
 
 describe('parseXmltvDate', () => {

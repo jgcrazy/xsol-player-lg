@@ -148,13 +148,20 @@ export class Preferences {
     this.opened = true;
     this.fetchSystemInfo();
     this.render();
+    // Coming back from a pane a card opened, focus returns to that card;
+    // otherwise (or on the first visit) it starts at the top.
+    const last = this.container.querySelector<HTMLElement>(
+      `[data-key="card:${this.detailId}"][data-focusable]`);
     const first = this.container.querySelector<HTMLElement>('.prefs-card[data-focusable]');
-    if (first) this.nav.focus(first);
-    // Focusing the first card scrolls it into view; the title above it belongs on screen too.
-    const scroll = this.container.querySelector<HTMLElement>('.prefs-scroll');
-    if (scroll) {
-      scroll.scrollTop = 0;
-      requestAnimationFrame(() => { scroll.scrollTop = 0; });
+    const target = last ?? first;
+    if (target) this.nav.focus(target);
+    if (target === first) {
+      // Focusing the first card scrolls it into view; the title above it belongs on screen too.
+      const scroll = this.container.querySelector<HTMLElement>('.prefs-scroll');
+      if (scroll) {
+        scroll.scrollTop = 0;
+        requestAnimationFrame(() => { scroll.scrollTop = 0; });
+      }
     }
   }
 
@@ -391,6 +398,27 @@ export class Preferences {
     return option ? option.label : preference;
   }
 
+  // Correction for a TV whose clock is set wrong (commonly ±1h): OK walks the
+  // cycle below. shortcut: fixed ±1h/±30min steps; grow the list if a customer
+  // ever needs more than an hour.
+  private cycleClockOffset(): void {
+    const order = [0, 60, -60, 30, -30];
+    const current = StorageService.getClockOffsetMinutes();
+    const index = order.indexOf(current);
+    const next = order[(index === -1 ? 0 : index + 1) % order.length];
+    StorageService.setClockOffsetMinutes(next);
+    this.handlers.onTimeFormatChanged();
+    this.render();
+  }
+
+  private clockOffsetLabel(): string {
+    const minutes = StorageService.getClockOffsetMinutes();
+    if (minutes === 0) return t('prefs.clockAdjustOff');
+    const sign = minutes > 0 ? '+' : '−';
+    const abs = Math.abs(minutes);
+    return abs % 60 === 0 ? `${sign}${abs / 60} h` : `${sign}${abs} min`;
+  }
+
   private toggleRefresh(): void {
     const on = StorageService.getPlaylistRefreshIntervalHours() > 0;
     const hours = on ? 0 : CONFIG.DEFAULT_PLAYLIST_REFRESH_INTERVAL_MS / (60 * 60 * 1000);
@@ -537,6 +565,16 @@ export class Preferences {
               this.handlers.onTimeFormatChanged();
               this.render();
             },
+          },
+          {
+            id: 'clock-adjust',
+            icon: CLOCK_ICON,
+            title: 'prefs.clockAdjust',
+            subtitle: () => this.clockOffsetLabel(),
+            desc: 'prefs.desc.clockAdjust',
+            ok: 'change',
+            on: () => StorageService.getClockOffsetMinutes() !== 0,
+            run: () => this.cycleClockOffset(),
           },
           {
             id: 'auto-refresh',

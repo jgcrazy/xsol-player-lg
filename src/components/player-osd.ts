@@ -3,7 +3,7 @@ import { StorageService } from '../services/storage-service';
 import { $, hide, html, raw, type Safe, show } from '../utils/dom';
 import { type DvrState } from '../utils/dvr';
 import { morph } from '../utils/morph';
-import { formatDuration, formatPosition, formatTime, getProgress } from '../utils/time';
+import { appNow, formatDuration, formatPosition, formatTime, getProgress } from '../utils/time';
 import { t, tp } from '../i18n';
 import { PAUSE_ICON, PLAY_ICON, RESYNC_ICON } from './icons';
 
@@ -205,7 +205,7 @@ export class PlayerOsd {
             <div class="osd-programme-time">
               <span>${formatTime(nowPlaying.start)} - ${formatTime(nowPlaying.stop)}</span>
               <span class="osd-remaining">${t('player.remaining', {
-                duration: formatDuration(nowPlaying.stop.getTime() - Date.now()),
+                duration: formatDuration(nowPlaying.stop.getTime() - appNow()),
               })}</span>
             </div>
           </div>
@@ -215,7 +215,7 @@ export class PlayerOsd {
         ? this.dvrProgressRow(state.dvr, state.playback?.paused ?? false)
         : nowPlaying ? html`
           <div class="osd-progress-row">
-            <span class="osd-time-current">${formatTime(new Date())}</span>
+            <span class="osd-time-current">${formatTime(new Date(appNow()))}</span>
             <div class="osd-progress">
               <div class="osd-progress-bar"
                 style="width: ${getProgress(nowPlaying.start, nowPlaying.stop) * 100}%"></div>

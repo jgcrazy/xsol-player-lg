@@ -79,6 +79,9 @@ test('a card opens its option pane, and Back returns to the cards', async ({ pag
   await back(page);
   await expect(page.locator('#view-prefs')).toBeVisible();
   await expect(page.locator('#view-settings')).toBeHidden();
+  // Focus lands back on the card that opened the pane, not at the top.
+  await expect(page.locator('#view-prefs .prefs-card.focused'))
+    .toHaveAttribute('data-card-id', 'appearance');
 
   // Cloud sync is a switch in place, on by default: it opens no pane, and
   // with no portal account linked it says it is waiting for one.
@@ -244,6 +247,39 @@ test('the time format card switches every clock between 24 and 12 hours, and it 
 
   await page.reload();
   await expect(page.locator('.tab-bar-time')).toHaveText(/^\d{1,2}:\d{2} (AM|PM)$/);
+});
+
+test('the clock adjustment shifts the app clock, sticks, and cycles back to off', async ({ page }) => {
+  await openCards(page);
+  const clock = page.locator('.tab-bar-time');
+  await expect(clock).toHaveText(/^\d{2}:\d{2}$/);
+  const minutesOf = (text: string) => {
+    const [h, m] = text.split(':').map(Number);
+    return h * 60 + m;
+  };
+  const before = minutesOf((await clock.textContent())!);
+
+  const card = page.locator('.prefs-card[data-card-id="clock-adjust"]');
+  await expect(page.locator('#prefs-value-clock-adjust')).toHaveText('TV clock (no adjustment)');
+  await card.click();
+  await expect(page.locator('#prefs-value-clock-adjust')).toHaveText('+1 h');
+  await expect(card.locator('.prefs-switch')).toHaveText('On');
+
+  // The top-bar clock moves one hour ahead at once.
+  const after = minutesOf((await clock.textContent())!);
+  const diff = ((after - before) % 1440 + 1440) % 1440;
+  expect(diff).toBeGreaterThanOrEqual(59);
+  expect(diff).toBeLessThanOrEqual(61);
+
+  // It survives a reload, and the cycle walks back to no adjustment.
+  await page.reload();
+  await enterTab(page, 'settings');
+  await expect(page.locator('#prefs-value-clock-adjust')).toHaveText('+1 h');
+  for (const label of ['−1 h', '+30 min', '−30 min', 'TV clock (no adjustment)']) {
+    await page.locator('.prefs-card[data-card-id="clock-adjust"]').click();
+    await expect(page.locator('#prefs-value-clock-adjust')).toHaveText(label);
+  }
+  await expect(page.locator('.prefs-card[data-card-id="clock-adjust"] .prefs-switch')).toHaveText('Off');
 });
 
 const type = async (page: Page, digits: string): Promise<void> => {

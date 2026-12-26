@@ -276,8 +276,9 @@ export class ChannelList {
     morph(this.container, html`
       <div class="channel-view ${editing && !managingFavorites ? 'editing' : ''} ${
         managingFavorites ? 'favorite-managing' : ''} ${
-        !editing && this.currentGroup === 'builtin:favorites'
-          && (managingFavorites || filteredChannels.length)
+        !editing && (this.getPreviewHintState() !== 'off'
+          || (this.currentGroup === 'builtin:favorites'
+            && (managingFavorites || filteredChannels.length)))
           ? 'has-channel-hints'
           : ''}">
         <div class="sidebar" data-nav-container>
