@@ -76,10 +76,29 @@
 
   // The movie/series catalog scrollers are missing from the app's own
   // smooth-scroll list, so wheel focus steps land as hard jumps there.
+  // overscroll-behavior keeps inner scrolls from chaining into the pinned
+  // document.
   var webCss = document.createElement('style');
   webCss.textContent = 'html[data-animation="full"] .catalog-cats,' +
-    'html[data-animation="full"] .catalog-grid{scroll-behavior:smooth;}';
+    'html[data-animation="full"] .catalog-grid{scroll-behavior:smooth;}' +
+    '*{overscroll-behavior:contain;}';
   (document.head || document.documentElement).appendChild(webCss);
+
+  // Site-style free scrolling: the app maps each wheel tick to one focus
+  // step (remote-control design). Over a vertical scroller, cut the app's
+  // handlers out and let the browser scroll it natively (momentum, several
+  // rows per flick). Elsewhere (e.g. the live player) the app keeps the
+  // wheel for channel zapping.
+  window.addEventListener('wheel', function (e) {
+    var el = e.target instanceof Element ? e.target : null;
+    for (; el && el !== document.documentElement; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 1 &&
+          /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
+        e.stopImmediatePropagation();
+        return;
+      }
+    }
+  }, true);
 
   // No scaling of any kind, by the owner's call after trying letterbox and
   // stretch: the stage is the app's own fixed 1920x1080 layout, 1:1, and
