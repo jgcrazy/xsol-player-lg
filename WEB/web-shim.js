@@ -56,8 +56,19 @@
     });
   });
 
-  // Double-click toggles fullscreen (the stage is a fixed 1920x1080 TV layout;
-  // F11/fullscreen on a 1080p screen shows it 1:1).
+  // The stage is a fixed 1920x1080 TV layout; stretch it to fill the window
+  // (owner's call: no letterbox bars, nothing clipped — a slight vertical
+  // squeeze in a non-16:9 window is accepted). Fullscreen 1080p = exactly 1:1.
+  function fitStage() {
+    var b = document.body.style;
+    b.transformOrigin = '0 0';
+    b.transform = 'scale(' + (window.innerWidth / 1920) + ',' + (window.innerHeight / 1080) + ')';
+  }
+  window.addEventListener('resize', fitStage);
+  if (document.body) fitStage();
+  else document.addEventListener('DOMContentLoaded', fitStage);
+
+  // Double-click toggles fullscreen.
   document.addEventListener('dblclick', function () {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen();
