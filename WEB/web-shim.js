@@ -88,7 +88,9 @@
   // rows per flick). Elsewhere (e.g. the live player) the app keeps the
   // wheel for channel zapping. While scrolling, hover events are muted:
   // items sliding under the cursor would steal focus, and the focus
-  // scrollIntoView then fights the user's scroll.
+  // scrollIntoView then fights the user's scroll. The flag below tells the
+  // catalog to skip its TV row-snapping (it pulled short scrolls back).
+  self.__xsolFreeScroll = true;
   var wheelUntil = 0;
   window.addEventListener('wheel', function (e) {
     var el = e.target instanceof Element ? e.target : null;

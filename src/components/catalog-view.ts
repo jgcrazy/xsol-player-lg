@@ -1153,6 +1153,9 @@ export abstract class CatalogView<C extends { id: string; name: string }, I> {
   }
 
   private scheduleGridSnap(view: HTMLElement): void {
+    // The web build scrolls the grid freely like a site; row snapping is
+    // TV polish (the flag only ever exists there, set by WEB/web-shim.js).
+    if ((globalThis as { __xsolFreeScroll?: boolean }).__xsolFreeScroll) return;
     if (this.gridSnapTimer !== null) clearTimeout(this.gridSnapTimer);
     this.gridSnapTimer = setTimeout(() => {
       this.gridSnapTimer = null;
