@@ -56,6 +56,15 @@
     });
   });
 
+  // Desktop browsers handle full animations easily; the app's device-safe
+  // default is 'reduced' (jumpy scrolling). Seed 'full' once, only when the
+  // viewer never picked a mode in Settings (their choice always wins).
+  try {
+    if (localStorage.getItem('iptv_animation_mode') === null) {
+      localStorage.setItem('iptv_animation_mode', '"full"');
+    }
+  } catch (e) { /* storage may be blocked; the app falls back on its own */ }
+
   // No scaling of any kind, by the owner's call after trying letterbox and
   // stretch: the stage is the app's own fixed 1920x1080 layout, 1:1, and
   // fullscreen (double-click or F11) on a 1080p screen is the intended view.
