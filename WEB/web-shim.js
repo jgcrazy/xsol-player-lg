@@ -91,6 +91,10 @@
   // scrollIntoView then fights the user's scroll. The flag below tells the
   // catalog to skip its TV row-snapping (it pulled short scrolls back).
   self.__xsolFreeScroll = true;
+  // The scroll is driven here (not left to the browser default): Chrome
+  // latches a wheel gesture to the element under the cursor, and the
+  // virtualizer recycles tiles on the first scrolled frame, killing the
+  // gesture — wheel over a poster then scrolled nothing.
   var wheelUntil = 0;
   window.addEventListener('wheel', function (e) {
     var el = e.target instanceof Element ? e.target : null;
@@ -99,10 +103,12 @@
           /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
         wheelUntil = Date.now() + 300;
         e.stopImmediatePropagation();
+        e.preventDefault();
+        el.scrollTop += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
         return;
       }
     }
-  }, true);
+  }, { capture: true, passive: false });
   ['mouseover', 'mouseenter', 'mousemove'].forEach(function (type) {
     window.addEventListener(type, function (e) {
       if (Date.now() < wheelUntil) e.stopImmediatePropagation();
