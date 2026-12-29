@@ -37,4 +37,31 @@
       set: function (value) { desc.set.call(this, value ? proxied(value) : value); },
     });
   });
+
+  // The app is a fixed 1920x1080 TV stage (css/main.css); scale it to fit the
+  // window, letterboxed. shortcut: getBoundingClientRect-based math inside the
+  // app sees scaled values; revisit if a view misbehaves at scale != 1.
+  function fitStage() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    var b = document.body.style;
+    b.transformOrigin = '0 0';
+    b.transform = 'scale(' + s + ')';
+    b.position = 'absolute';
+    b.left = Math.max(0, (window.innerWidth - 1920 * s) / 2) + 'px';
+    b.top = Math.max(0, (window.innerHeight - 1080 * s) / 2) + 'px';
+  }
+  function initStage() {
+    var h = document.documentElement.style;
+    h.width = '100%';
+    h.height = '100%';
+    h.background = '#000';
+    fitStage();
+    document.addEventListener('dblclick', function () {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+    });
+  }
+  window.addEventListener('resize', fitStage);
+  if (document.body) initStage();
+  else document.addEventListener('DOMContentLoaded', initStage);
 })();

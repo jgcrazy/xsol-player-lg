@@ -2,12 +2,16 @@
 // for IPTV hosts that send no CORS headers or only speak plain http.
 import { createServer } from 'http';
 import { readFile } from 'fs/promises';
+import { rmSync } from 'fs';
 import { Readable } from 'stream';
 import { join, extname, normalize, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { isIP } from 'net';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'dist');
+// SOCKET: unix socket path for production behind nginx, so the systemd unit
+// can IPAddressDeny= private ranges (SSRF guard) without cutting nginx off.
+const SOCKET = process.env.SOCKET;
 const PORT = Number(process.env.PORT) || 8080;
 
 const MIME = {
@@ -109,7 +113,7 @@ async function serveStatic(res, pathname) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  createServer((req, res) => {
+  const server = createServer((req, res) => {
     const url = req.url || '/';
     const target = upstreamUrl(url);
     if (target) {
@@ -118,5 +122,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     if (url.startsWith('/proxy/')) { res.writeHead(400).end('bad proxy url'); return; }
     serveStatic(res, new URL(url, 'http://x').pathname);
-  }).listen(PORT, () => console.log(`Web version at http://localhost:${PORT}`));
+  });
+  if (SOCKET) {
+    rmSync(SOCKET, { force: true });
+    server.listen(SOCKET, () => console.log(`Web version on ${SOCKET}`));
+  } else {
+    server.listen(PORT, () => console.log(`Web version at http://localhost:${PORT}`));
+  }
 }
