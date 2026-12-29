@@ -66,6 +66,9 @@ async function proxy(req, res, target) {
     headers[h] = v;
   }
   headers['accept-encoding'] = 'identity';
+  // Fixed UA so IPTV panels can allowlist this relay ("XSol Player") instead
+  // of every viewer's browser string.
+  headers['user-agent'] = 'XSol Player';
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
   let up;
   try {

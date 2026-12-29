@@ -60,10 +60,24 @@
   // (owner's call: no letterbox bars, nothing clipped — a slight vertical
   // squeeze in a non-16:9 window is accepted). Fullscreen 1080p = exactly 1:1.
   function fitStage() {
+    var sx = window.innerWidth / 1920;
+    var sy = window.innerHeight / 1080;
     var b = document.body.style;
     b.transformOrigin = '0 0';
-    b.transform = 'scale(' + (window.innerWidth / 1920) + ',' + (window.innerHeight / 1080) + ')';
+    b.transform = 'scale(' + sx + ',' + sy + ')';
+    // Counter-scale videos so the picture keeps its real aspect ratio while
+    // the UI around it stretches. shortcut: overrides any transform the app
+    // itself puts on <video>; revisit if an aspect/zoom mode is added.
+    var m = Math.min(sx, sy);
+    var h = document.documentElement.style;
+    h.setProperty('--web-vfx', String(m / sx));
+    h.setProperty('--web-vfy', String(m / sy));
   }
+  // The `scale` property composes with any transform the app already puts
+  // on the element (translate centering etc.), unlike a `transform` override.
+  var unstretch = document.createElement('style');
+  unstretch.textContent = 'video{scale:var(--web-vfx,1) var(--web-vfy,1);}';
+  (document.head || document.documentElement).appendChild(unstretch);
   window.addEventListener('resize', fitStage);
   if (document.body) fitStage();
   else document.addEventListener('DOMContentLoaded', fitStage);
