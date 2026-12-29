@@ -1,6 +1,7 @@
-// Browser-only shim, loaded before js/app.js. IPTV servers send no CORS headers
-// and often serve plain http, so every cross-origin request is rerouted through
-// this site's /proxy/ (see serve.mjs). The app itself is unchanged.
+// Browser-only shim, loaded before js/app.js — and inside every same-origin
+// Worker (the page wraps them so this file loads first). IPTV servers send no
+// CORS headers and often serve plain http, so every cross-origin request is
+// rerouted through this site's /proxy/ (see serve.mjs). The app is unchanged.
 (function () {
   'use strict';
 
@@ -11,9 +12,9 @@
     return location.origin + '/proxy/' + u.protocol.slice(0, -1) + '/' + u.host + u.pathname + u.search;
   }
 
-  var nativeFetch = window.fetch;
-  window.fetch = function (input, init) {
-    if (input instanceof Request) {
+  var nativeFetch = self.fetch;
+  self.fetch = function (input, init) {
+    if (typeof Request !== 'undefined' && input instanceof Request) {
       var target = proxied(input.url);
       return nativeFetch.call(this, target === input.url ? input : new Request(target, input), init);
     }
@@ -27,6 +28,23 @@
     return nativeOpen.apply(this, args);
   };
 
+  if (typeof document === 'undefined') return; // worker scope: fetch/XHR only
+
+  // Same-origin workers (app-worker.js) fetch playlists themselves; boot them
+  // from a blob that loads this shim ahead of the real script.
+  var NativeWorker = self.Worker;
+  if (NativeWorker) {
+    var shimUrl = new URL('js/web-shim.js', location.href).href;
+    self.Worker = function (url, opts) {
+      var abs;
+      try { abs = new URL(String(url), location.href); } catch (e) { return new NativeWorker(url, opts); }
+      if (abs.origin !== location.origin) return new NativeWorker(url, opts);
+      var boot = 'importScripts(' + JSON.stringify(shimUrl) + ',' + JSON.stringify(abs.href) + ');';
+      return new NativeWorker(URL.createObjectURL(new Blob([boot], { type: 'text/javascript' })), opts);
+    };
+    self.Worker.prototype = NativeWorker.prototype;
+  }
+
   // Direct playback (VOD mp4) sets video.src / <source src> without fetch.
   [HTMLMediaElement.prototype, HTMLSourceElement.prototype].forEach(function (proto) {
     var desc = Object.getOwnPropertyDescriptor(proto, 'src');
@@ -38,30 +56,10 @@
     });
   });
 
-  // The app is a fixed 1920x1080 TV stage (css/main.css); scale it to fit the
-  // window, letterboxed. shortcut: getBoundingClientRect-based math inside the
-  // app sees scaled values; revisit if a view misbehaves at scale != 1.
-  function fitStage() {
-    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-    var b = document.body.style;
-    b.transformOrigin = '0 0';
-    b.transform = 'scale(' + s + ')';
-    b.position = 'absolute';
-    b.left = Math.max(0, (window.innerWidth - 1920 * s) / 2) + 'px';
-    b.top = Math.max(0, (window.innerHeight - 1080 * s) / 2) + 'px';
-  }
-  function initStage() {
-    var h = document.documentElement.style;
-    h.width = '100%';
-    h.height = '100%';
-    h.background = '#000';
-    fitStage();
-    document.addEventListener('dblclick', function () {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else document.documentElement.requestFullscreen();
-    });
-  }
-  window.addEventListener('resize', fitStage);
-  if (document.body) initStage();
-  else document.addEventListener('DOMContentLoaded', initStage);
+  // Double-click toggles fullscreen (the stage is a fixed 1920x1080 TV layout;
+  // F11/fullscreen on a 1080p screen shows it 1:1).
+  document.addEventListener('dblclick', function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  });
 })();
