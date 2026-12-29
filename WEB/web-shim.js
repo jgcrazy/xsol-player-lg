@@ -65,6 +65,14 @@
     }
   } catch (e) { /* storage may be blocked; the app falls back on its own */ }
 
+  // In a window shorter than the 1080px stage the browser scrolls the
+  // document on focus moves; the TV layout fixes the tab bar to the viewport,
+  // so it would cover whatever scrolled under it. Let it scroll with the
+  // stage instead (identical when nothing scrolls, e.g. fullscreen 1080p).
+  var barFix = document.createElement('style');
+  barFix.textContent = '.tab-bar{position:absolute;}';
+  (document.head || document.documentElement).appendChild(barFix);
+
   // No scaling of any kind, by the owner's call after trying letterbox and
   // stretch: the stage is the app's own fixed 1920x1080 layout, 1:1, and
   // fullscreen (double-click or F11) on a 1080p screen is the intended view.
