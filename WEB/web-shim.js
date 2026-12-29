@@ -74,31 +74,38 @@
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
   }, { passive: true });
 
-  // The movie/series catalog scrollers are missing from the app's own
-  // smooth-scroll list, so wheel focus steps land as hard jumps there.
-  // overscroll-behavior keeps inner scrolls from chaining into the pinned
-  // document.
+  // Inner scrolls must not chain into the pinned document. (No smooth
+  // scroll-behavior on the virtualized catalog: it animates the
+  // virtualizer's own scrollTop corrections, which reads as the list
+  // drifting on its own.)
   var webCss = document.createElement('style');
-  webCss.textContent = 'html[data-animation="full"] .catalog-cats,' +
-    'html[data-animation="full"] .catalog-grid{scroll-behavior:smooth;}' +
-    '*{overscroll-behavior:contain;}';
+  webCss.textContent = '*{overscroll-behavior:contain;}';
   (document.head || document.documentElement).appendChild(webCss);
 
   // Site-style free scrolling: the app maps each wheel tick to one focus
   // step (remote-control design). Over a vertical scroller, cut the app's
   // handlers out and let the browser scroll it natively (momentum, several
   // rows per flick). Elsewhere (e.g. the live player) the app keeps the
-  // wheel for channel zapping.
+  // wheel for channel zapping. While scrolling, hover events are muted:
+  // items sliding under the cursor would steal focus, and the focus
+  // scrollIntoView then fights the user's scroll.
+  var wheelUntil = 0;
   window.addEventListener('wheel', function (e) {
     var el = e.target instanceof Element ? e.target : null;
     for (; el && el !== document.documentElement; el = el.parentElement) {
       if (el.scrollHeight > el.clientHeight + 1 &&
           /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
+        wheelUntil = Date.now() + 300;
         e.stopImmediatePropagation();
         return;
       }
     }
   }, true);
+  ['mouseover', 'mouseenter', 'mousemove'].forEach(function (type) {
+    window.addEventListener(type, function (e) {
+      if (Date.now() < wheelUntil) e.stopImmediatePropagation();
+    }, true);
+  });
 
   // No scaling of any kind, by the owner's call after trying letterbox and
   // stretch: the stage is the app's own fixed 1920x1080 layout, 1:1, and
